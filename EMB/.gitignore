@@ -1,1 +1,33 @@
+# Environment
 .env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Deep Learning Models (large binary files)
+*.pt
+*.onnx
+*.engine
+*.weights
+
+# YOLO runs
+runs/
+
+# ROS2 build directories
+build/
+install/
+log/
+
+# External libraries (separate git repos)
+**/ydlidar_ros2_driver/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
