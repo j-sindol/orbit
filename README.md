@@ -56,17 +56,14 @@
 
 ## 프로젝트 차별점 (기술 관점)
 
-1. **PostGIS 기반 공간 데이터 관리**
-   - 위치 기반 육아 정보 및 이동 맥락 활용 가능
-
-2. **유아 표정 + 포즈 Late Fusion**
+1. **유아 표정 + 포즈 Late Fusion**
    - 단일 모델 대비 오탐 감소
    - 상태 점수 기반 이벤트 및 콘텐츠 트리거링
 
-3. **상태 이벤트 반응형 TTS 시스템**
+2. **상태 이벤트 반응형 TTS 시스템**
    - 보호자 음성을 활용한 정서 안정 메시지 제공
 
-4. **Jetson – Raspberry Pi 분리 아키텍처**
+3. **Jetson – Raspberry Pi 분리 아키텍처**
    - Jetson: 비전 처리, 모터 제어
    - RPi: 센서, 통신 담당  
    → 지연 발생 시에도 **독립 안전 제동 경로 유지**
@@ -108,7 +105,7 @@
 - OpenCV, NumPy, Librosa
 
 ### Backend
-- Python 3.11+  
+- Python 3.10
 - FastAPI  
 - PostgreSQL
 
