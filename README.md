@@ -3,6 +3,27 @@
 ## 서비스 한 줄 소개
 **육아 이동 스트레스를 줄이는 스마트 유모차 통합 안전·안심 서비스**
 
+## 팀 소개
+
+| 역할 | 담당자 |
+|----|----|
+| HW | 김병우(팀장), 장유진 |
+| AI | 권대일 |
+| FE | 안수연, 문현아 |
+| BE | 윤정아, 문현아 |
+| Infra | 윤정아 |
+
+---
+
+## 📜 팀 규칙 & 컨벤션
+
+> 팀 협업을 위한 규칙과 컨벤션은 아래 문서를 따릅니다.
+
+- 📄 [Git 브랜치 & 커밋 메시지 규칙](./docs/GIT_CONVENTION.md)
+- 📄 [EMB 코드 컨벤션](./docs/EMB_CONVENTION.md)
+- 📄 [BE / AI Python 코드 컨벤션](./docs/BE_AI_PYTHON_CONVENTION.md)
+- 📄 [Frontend 코드 컨벤션](./docs/FE_CONVENTION.md)
+
 ---
 
 ## 서비스 개요
