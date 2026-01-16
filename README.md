@@ -102,18 +102,6 @@
 
 ---
 
-## 역할 분담
-
-| 역할 | 담당자 |
-|----|----|
-| HW | 김병우, 장유진 |
-| AI | 권대일 |
-| FE | 안수연, 문현아 |
-| BE | 윤정아, 문현아 |
-| Infra | 윤정아 |
-
----
-
 ## 기술 스택
 
 ### Frontend / Mobile
@@ -128,11 +116,9 @@
 ### Backend
 - Python 3.10
 - FastAPI  
-- PostgreSQL
 
 ### Database
 - PostgreSQL  
-- PostGIS
 
 ### Hardware
 - Python 3.10, C++  
