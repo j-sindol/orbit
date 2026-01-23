@@ -19,10 +19,19 @@
 
 > 팀 협업을 위한 규칙과 컨벤션은 아래 문서를 따릅니다.
 
-- 📄 [Git 브랜치 & 커밋 메시지 규칙](./docs/GIT_CONVENTION.md)
-- 📄 [EMB 코드 컨벤션](./docs/EMB_CONVENTION.md)
-- 📄 [BE / AI Python 코드 컨벤션](./docs/BE_AI_PYTHON_CONVENTION.md)
-- 📄 [Frontend 코드 컨벤션](./docs/FE_CONVENTION.md)
+- 📄 [Git 브랜치 & 커밋 메시지 규칙](./docs/convention/GIT_CONVENTION.md)
+- 📄 [EMB 코드 컨벤션](./docs/convention/EMB_CONVENTION.md)
+- 📄 [BE / AI Python 코드 컨벤션](./docs/convention/BE_AI_PYTHON_CONVENTION.md)
+- 📄 [Frontend 코드 컨벤션](./docs/convention/FE_CONVENTION.md)
+
+## ⚙️ 개발 산출물
+
+- 📄 [기능 목록](./docs/deliverables/기능목록_A304.pdf)
+- 📄 [ERD](./docs/deliverables/ERD_A304.png)
+- 📄 [와이어 프레임](./docs/deliverables/와이어%20프레임_A304.zip)
+- 📄 [화면정의서](./docs/deliverables/화면정의서_A304.pdf)
+- 📄 [시퀀스 다이어그램](./docs/deliverables/시퀀스%20다이어그램_A304.zip)
+
 
 ---
 
