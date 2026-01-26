@@ -1,0 +1,8 @@
+# 기본 설정 값들만 정의
+project_name: ""
+
+device: ""
+cuda_visible_devices: ""
+
+whisper_model_path: ""
+tts_checkpoint_path: ""
