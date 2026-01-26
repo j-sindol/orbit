@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+pydantic
+pydantic-settings
+python-multipart
+PyYAML
+faster-whisper
+google-genai
+# torch 등 fish-speech 관련 의존성 추가 필요
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.8.0
+--extra-index-url https://download.pytorch.org/whl/cu128
+torchvision==0.23.0
+--extra-index-url https://download.pytorch.org/whl/cu128
+torchaudio==2.8.0
