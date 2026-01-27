@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from pydantic import (
     AliasChoices,
@@ -66,6 +66,12 @@ class STTParams(BaseModel):
         return str((server_root / p).resolve())
 
 
+class LLMParams(BaseModel):
+    LLM_MODEL_NAME: str = ""
+    BASE_URL: str = ""
+    SYSTEM_INSTRUCTION: str = ""
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=str(Path(__file__).resolve().parents[2] / ".env"),
@@ -108,6 +114,18 @@ class Settings(BaseSettings):
     WHISPER_MODEL_PATH: str = ""
     TTS_CHECKPOINT_PATH: str = ""
     COMPUTE_TYPE: str = ""
+
+    # LLM Params (config.yaml)
+    LLM_MODEL_NAME: str = ""
+    BASE_URL: str = ""
+    LLM_SYSTEM_INSTRUCTION: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "LLM_SYSTEM_INSTRUCTION",
+            "llm_system_instruction",
+        ),
+    )
+
     stt_param: STTParams = Field(
         default_factory=STTParams,
         validation_alias=AliasChoices(
@@ -118,12 +136,38 @@ class Settings(BaseSettings):
         ),
     )
 
+    llm_param: LLMParams = Field(
+        default_factory=LLMParams,
+        validation_alias=AliasChoices(
+            "LLM_PARAMS",
+            "llm_params",
+            "LLM_PARAM",
+            "llm_param",
+        ),
+    )
+
     @model_validator(mode="after")
     def _apply_nested_fallbacks(self):
         if (not self.WHISPER_MODEL_PATH) and getattr(
             getattr(self, "stt_param", None), "WHISPER_MODEL_PATH", ""
         ):
             self.WHISPER_MODEL_PATH = self.stt_param.WHISPER_MODEL_PATH
+
+        if (not self.LLM_MODEL_NAME) and getattr(
+            getattr(self, "llm_param", None), "LLM_MODEL_NAME", ""
+        ):
+            self.LLM_MODEL_NAME = self.llm_param.LLM_MODEL_NAME
+
+        if (not self.BASE_URL) and getattr(
+            getattr(self, "llm_param", None), "BASE_URL", ""
+        ):
+            self.BASE_URL = self.llm_param.BASE_URL
+
+        if (not self.LLM_SYSTEM_INSTRUCTION) and getattr(
+            getattr(self, "llm_param", None), "SYSTEM_INSTRUCTION", ""
+        ):
+            self.LLM_SYSTEM_INSTRUCTION = self.llm_param.SYSTEM_INSTRUCTION
+
         return self
 
     @field_validator("WHISPER_MODEL_PATH", "TTS_CHECKPOINT_PATH")

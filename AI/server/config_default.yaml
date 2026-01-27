@@ -5,5 +5,9 @@ cuda_visible_devices: "0" # GPU 인덱스
 stt_params:
   whisper_model_path: "" # 모델 경로
   compute_type: "float16" # 계산 타입
+llm_params:
+  llm_model_name: gemini-2.0-flash-lite # 모델 이름
+  base_url: https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com # api 호출용 url
+  system_instruction: "" # 시스템 지시문 (페르소나, 목적 등)
 tts_params:
   tts_checkpoint_path: "" # 모델 경로
