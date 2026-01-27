@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, Index, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.infra.db.base import Base
+from app.core.db.base import Base
 
 
 class AuthRefreshToken(Base):

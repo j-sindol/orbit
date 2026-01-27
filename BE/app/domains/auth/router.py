@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.infra.db.session import get_db
+from app.core.db.session import get_db
 from app.domains.auth import service
 from app.domains.auth.schema import (
     RegisterRequest,
