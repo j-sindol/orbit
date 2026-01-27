@@ -114,3 +114,39 @@ async def logout(
         if row.revoked_at is not None:
             return
         await auth_repo.revoke_refresh_by_hash(db, refresh_hash, revoked_at=now)
+
+
+async def refresh_access_token(
+    db: AsyncSession,
+    *,
+    refresh_token: str,
+) -> TokenResponse:
+    """
+    refresh_token을 DB에서 검증하고, access_token만 재발급한다.
+    (MVP: refresh rotate 없음)
+    """
+    refresh_hash = hash_refresh_token(refresh_token)
+
+    async with db.begin():
+        row = await auth_repo.get_refresh_by_hash(db, refresh_hash)
+        if not row:
+            raise AuthError("INVALID_REFRESH")
+
+        # revoke 확인
+        if row.revoked_at is not None:
+            raise AuthError("INVALID_REFRESH")
+
+        # 만료 확인
+        now = utcnow()
+        if row.expires_at <= now:
+            raise AuthError("INVALID_REFRESH")
+
+        # 유효하면 access 재발급
+        access = create_access_token(sub=str(row.user_id))
+
+    # refresh는 그대로 반환(회전 없음)
+    return TokenResponse(
+        access_token=access,
+        refresh_token=refresh_token,
+        expires_in=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+    )

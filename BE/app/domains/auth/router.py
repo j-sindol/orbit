@@ -11,12 +11,17 @@ from app.domains.auth.schema import (
     LoginRequest,
     LogoutRequest,
     TokenResponse,
+    RefreshRequest,
+    TokenResponse
 )
 
 router = APIRouter(prefix="/app/auth", tags=["auth"])
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register_api(payload: RegisterRequest, db: AsyncSession = Depends(get_db)):
+    """
+    회원가입
+    """
     try:
         return await service.register(
             db,
@@ -55,3 +60,14 @@ async def logout_api(payload: LogoutRequest, db: AsyncSession = Depends(get_db))
     # 정책: 멱등 200 OK
     await service.logout(db, refresh_token=payload.refresh_token)
     return {"ok": True}
+
+
+@router.post("/refresh", response_model=TokenResponse)
+async def refresh_api(payload: RefreshRequest, db: AsyncSession = Depends(get_db)):
+    try:
+        return await service.refresh_access_token(db, refresh_token=payload.refresh_token)
+    except service.AuthError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
