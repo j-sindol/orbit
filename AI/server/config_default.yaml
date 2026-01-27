@@ -1,8 +1,9 @@
 # 기본 설정 값들만 정의
-project_name: ""
-
-device: ""
-cuda_visible_devices: ""
-
-whisper_model_path: ""
-tts_checkpoint_path: ""
+project_name: "" # 프로젝트 이름
+device: "cuda" # cpu, cuda, mps
+cuda_visible_devices: "0" # GPU 인덱스
+stt_params:
+  whisper_model_path: "" # 모델 경로
+  compute_type: "float16" # 계산 타입
+tts_params:
+  tts_checkpoint_path: "" # 모델 경로
