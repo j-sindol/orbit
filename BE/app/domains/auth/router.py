@@ -1,0 +1,57 @@
+# app/domains/auth/router.py
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.infra.db.session import get_db
+from app.domains.auth import service
+from app.domains.auth.schema import (
+    RegisterRequest,
+    LoginRequest,
+    LogoutRequest,
+    TokenResponse,
+)
+
+router = APIRouter(prefix="/app/auth", tags=["auth"])
+
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+async def register_api(payload: RegisterRequest, db: AsyncSession = Depends(get_db)):
+    try:
+        return await service.register(
+            db,
+            email=str(payload.email),
+            password=payload.password,
+            nickname=payload.nickname,
+            name=payload.name,
+            birth=payload.birth,
+        )
+    except service.AuthError as e:
+        if str(e) == "EMAIL_ALREADY_EXISTS":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email already exists",
+            )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Register failed")
+
+
+@router.post("/login", response_model=TokenResponse)
+async def login_api(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
+    try:
+        return await service.login(
+            db,
+            email=str(payload.email),
+            password=payload.password,
+        )
+    except service.AuthError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+
+
+@router.post("/logout", status_code=status.HTTP_200_OK)
+async def logout_api(payload: LogoutRequest, db: AsyncSession = Depends(get_db)):
+    # 정책: 멱등 200 OK
+    await service.logout(db, refresh_token=payload.refresh_token)
+    return {"ok": True}
