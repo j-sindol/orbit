@@ -1,11 +1,13 @@
 from app.api.schemas import ChatRequest, ChatResponse
 from app.services.llm_handler import llm_service
-from app.services.stt_handler import stt_service
+from app.services.stt_handler import STTHandler
 from app.services.tts_handler import tts_service
 from app.utils.data_utils import base64_to_bytesio, bytes_to_base64
 
 
-async def process_chat(request: ChatRequest) -> ChatResponse:
+async def process_chat(
+    request: ChatRequest, stt_service: STTHandler
+) -> ChatResponse:
     # 1. Decode (Base64 -> BytesIO)
     audio_file_obj = base64_to_bytesio(request.audio_data)
 
