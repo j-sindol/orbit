@@ -6,7 +6,8 @@ services:
     ports:
       - "8000:1883"
     volumes:
-      - /home/ubuntu/mqtt-broker/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - /home/ubuntu/mqtt-broker/config/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - /home/ubuntu/mqtt-broker/config/password.txt:/mosquitto/config/password.txt
       - /home/ubuntu/mqtt-broker/data:/mosquitto/data
       - /home/ubuntu/mqtt-broker/log:/mosquitto/log
     networks:
