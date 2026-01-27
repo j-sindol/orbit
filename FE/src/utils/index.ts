@@ -1,2 +1,2 @@
-// Utility functions
-export {};
+// Utils exports
+export { scale, verticalScale, fontScale } from './responsive';

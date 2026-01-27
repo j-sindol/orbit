@@ -1,8 +1,9 @@
+import { Text } from '@/components/common';
 import { ROUTES } from '@/constants';
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import React from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import type { MainTabParamList } from '../types';
 
 // Screens (will be created later)

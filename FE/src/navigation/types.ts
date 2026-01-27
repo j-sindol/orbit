@@ -2,8 +2,11 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 
 export type RootStackParamList = {
+  // Auth screens
+  Login: undefined;
+  Register: undefined;
+  // Main Tabs
   MainTabs: NavigatorScreenParams<MainTabParamList>;
-  // Add other stack screens here if needed
 };
 
 export type MainTabParamList = {

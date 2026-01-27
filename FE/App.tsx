@@ -1,12 +1,93 @@
-import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { COLORS } from '@/constants';
 import { AppNavigator } from '@/navigation';
+import { SplashScreen } from '@/screens';
+import { useFonts } from 'expo-font';
+import * as ExpoSplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+// 앱이 준비될 때까지 스플래시 화면 유지
+ExpoSplashScreen.preventAutoHideAsync();
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    'Pretendard-Regular': require('@/assets/fonts/Pretendard-Regular.otf'),
+    'Pretendard-Medium': require('@/assets/fonts/Pretendard-Medium.otf'),
+    'Pretendard-Bold': require('@/assets/fonts/Pretendard-Bold.otf'),
+  });
+
+  const [isReady, setIsReady] = useState(false);
+
+  useEffect(() => {
+    async function prepare() {
+      try {
+        if (fontsLoaded) {
+          // 최소 스플래시 표시 시간
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          
+          // 웹 환경에서 폰트가 완전히 로드될 때까지 추가 대기
+          if (Platform.OS === 'web' && typeof document !== 'undefined') {
+            try {
+              // document.fonts.ready는 모든 폰트가 로드될 때까지 대기
+              await document.fonts.ready;
+              console.log('Fonts are ready on web');
+              
+              // 폰트 적용 후 렌더링 안정화를 위한 추가 대기
+              await new Promise(resolve => setTimeout(resolve, 300));
+            } catch (e) {
+              console.warn('Font loading check failed:', e);
+            }
+          } else {
+            // 네이티브 환경에서는 짧은 대기만
+            await new Promise(resolve => setTimeout(resolve, 100));
+          }
+          
+          setIsReady(true);
+        }
+      } catch (e) {
+        console.warn('Error during app preparation:', e);
+        setIsReady(true); // 에러가 나도 앱은 실행되도록
+      }
+    }
+
+    prepare();
+  }, [fontsLoaded]);
+
+  const onLayoutRootView = useCallback(async () => {
+    if (isReady) {
+      try {
+        await ExpoSplashScreen.hideAsync();
+      } catch (e) {
+        console.warn('Error hiding splash screen:', e);
+      }
+    }
+  }, [isReady]);
+
+  // 폰트 로딩 중이거나 준비가 안 됐으면 커스텀 스플래시 표시
+  if (!fontsLoaded || !isReady) {
+    return (
+      <View style={styles.container}>
+        <SplashScreen splashBackgroundColor={COLORS.splashBackground} />
+        <StatusBar hidden />
+      </View>
+    );
+  }
+
+  // 준비되면 앱 렌더링
   return (
     <SafeAreaProvider>
-      <AppNavigator />
-      <StatusBar style="auto" />
+      <View style={styles.container} onLayout={onLayoutRootView}>
+        <AppNavigator />
+        <StatusBar style="auto" />
+      </View>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+});
