@@ -1,4 +1,4 @@
-// Size constants
+
 export const SIZES = {
   spacing: {
     xs: 4,
@@ -13,4 +13,16 @@ export const SIZES = {
     lg: 12,
     xl: 16,
   },
+  fontSize: {
+    small: 12,
+    medium: 14,
+    large: 16,
+    xlarge: 20,
+  },
+  buttonHeight: 50,
+  paddingTop: {
+    ios: 50,
+    android: 20,
+  },
+  scrollPaddingBottom: 100,
 } as const;
