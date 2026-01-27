@@ -30,11 +30,18 @@ module.exports = {
     ],
     'react-hooks/rules-of-hooks': 'error',
     'react-hooks/exhaustive-deps': 'warn',
+    // import 관련 규칙 비활성화 (path alias는 Babel이 처리)
+    'import/no-unresolved': 'off',
+    'import/named': 'off',
+    'import/default': 'off',
+    'import/namespace': 'off',
   },
   settings: {
     react: {
       version: 'detect',
     },
+    // import resolver 비활성화
+    'import/resolver': undefined,
   },
   env: {
     'react-native/react-native': true,
