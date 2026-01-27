@@ -25,7 +25,7 @@ async def lifespan(fastapi_app: FastAPI):
     """
     print(f"[{settings.PROJECT_NAME}] Server Starting...")
     try:
-        initialize_services()
+        initialize_services(fastapi_app)
     except Exception as e:
         print(f"❌ Error loading models: {e}")
         # 모델 로드 실패 시 서버 시작을 멈출지, 경고만 할지 결정 필요
@@ -45,6 +45,7 @@ app = FastAPI(
     description="Kids AI Chatbot Core Server (STT-LLM-TTS Pipeline)",
     lifespan=lifespan,
 )
+
 
 # CORS 미들웨어 설정
 # (메인 백엔드 서버나 프론트엔드에서 API를 호출할 수 있도록 허용)
