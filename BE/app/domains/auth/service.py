@@ -105,15 +105,9 @@ async def logout(
 ) -> None:
     # 정책: 항상 200 OK (멱등)
     refresh_hash = hash_refresh_token(refresh_token)
-    now: datetime = utcnow()
-
+    
     async with db.begin():
-        row = await auth_repo.get_refresh_by_hash(db, refresh_hash)
-        if not row:
-            return
-        if row.revoked_at is not None:
-            return
-        await auth_repo.revoke_refresh_by_hash(db, refresh_hash, revoked_at=now)
+        await auth_repo.delete_refresh_by_hash(db, refresh_hash)
 
 
 async def refresh_access_token(
@@ -130,10 +124,6 @@ async def refresh_access_token(
     async with db.begin():
         row = await auth_repo.get_refresh_by_hash(db, refresh_hash)
         if not row:
-            raise AuthError("INVALID_REFRESH")
-
-        # revoke 확인
-        if row.revoked_at is not None:
             raise AuthError("INVALID_REFRESH")
 
         # 만료 확인
