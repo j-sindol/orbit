@@ -14,7 +14,7 @@ deploy_to_ec2_test:
 
   script:
     - set -e
-    - cd /home/ubuntu/app
+    - cd /home/deploy/app
     - git fetch --all
     - git checkout test
     - git reset --hard origin/test
