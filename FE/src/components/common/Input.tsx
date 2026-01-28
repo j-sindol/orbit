@@ -1,7 +1,24 @@
 import { Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
+import { useResponsive } from '@/hooks/useResponsive';
+import {
+  bgBackground,
+  borderError,
+  borderSecondary,
+  borderWidth,
+  borderRadius,
+  fontSize,
+  fontWeight,
+  h,
+  mb,
+  mt,
+  px,
+  textError,
+  textPrimary,
+} from '@/utils/styles';
+import { createResponsiveStyles } from '@/utils/styles';
 import React from 'react';
-import { StyleSheet, TextInput, TextInputProps, View } from 'react-native';
+import { TextInput, TextInputProps, View } from 'react-native';
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -9,6 +26,37 @@ interface InputProps extends TextInputProps {
 }
 
 export function Input({ label, error, style, ...props }: InputProps) {
+  const { scale, verticalScale, fontScale } = useResponsive();
+
+  const styles = createResponsiveStyles(
+    {
+      container: [mb(scale(SIZES.spacing.md))],
+      label: [
+        fontSize(fontScale(SIZES.fontSize.medium)),
+        fontWeight['600'],
+        textPrimary,
+        mb(scale(SIZES.spacing.sm)),
+      ],
+      input: [
+        h(scale(SIZES.buttonHeight - 2)),
+        borderWidth(scale(1)),
+        borderSecondary,
+        borderRadius(scale(SIZES.borderRadius.md)),
+        px(scale(SIZES.spacing.md)),
+        fontSize(fontScale(SIZES.fontSize.large)),
+        textPrimary,
+        bgBackground,
+      ],
+      inputError: [borderError],
+      errorText: [
+        fontSize(fontScale(SIZES.fontSize.small)),
+        textError,
+        mt(scale(SIZES.spacing.xs)),
+      ],
+    },
+    { scale, verticalScale, fontScale }
+  );
+
   return (
     <View style={styles.container}>
       {label && <Text style={styles.label} fontWeight="medium">{label}</Text>}
@@ -21,33 +69,3 @@ export function Input({ label, error, style, ...props }: InputProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    marginBottom: SIZES.spacing.md,
-  },
-  label: {
-    fontSize: SIZES.fontSize.medium,
-    fontWeight: '600',
-    color: COLORS.text,
-    marginBottom: SIZES.spacing.sm,
-  },
-  input: {
-    height: SIZES.buttonHeight - 2,
-    borderWidth: 1,
-    borderColor: COLORS.secondary,
-    borderRadius: SIZES.borderRadius.md,
-    paddingHorizontal: SIZES.spacing.md,
-    fontSize: SIZES.fontSize.large,
-    color: COLORS.text,
-    backgroundColor: COLORS.background,
-  },
-  inputError: {
-    borderColor: COLORS.error,
-  },
-  errorText: {
-    fontSize: SIZES.fontSize.small,
-    color: COLORS.error,
-    marginTop: SIZES.spacing.xs,
-  },
-});
