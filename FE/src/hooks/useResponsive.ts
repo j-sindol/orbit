@@ -3,6 +3,8 @@ import { useWindowDimensions } from 'react-native';
 
 const BASE_WIDTH = 375;
 const BASE_HEIGHT = 812;
+const MAX_SCALE = 1.3; 
+const MIN_SCALE = 0.8;
 
 export function useResponsive() {
   const dimensions = useWindowDimensions();
@@ -14,12 +16,16 @@ export function useResponsive() {
     const scaleRatio = width / BASE_WIDTH;
     const verticalScaleRatio = height / BASE_HEIGHT;
     
-    const scale = (size: number): number => size * scaleRatio;
+    // 스케일 비율 제한
+    const limitedScaleRatio = Math.max(MIN_SCALE, Math.min(scaleRatio, MAX_SCALE));
+    const limitedVerticalScaleRatio = Math.max(MIN_SCALE, Math.min(verticalScaleRatio, MAX_SCALE));
     
-    const verticalScale = (size: number): number => size * verticalScaleRatio;
+    const scale = (size: number): number => size * limitedScaleRatio;
+    
+    const verticalScale = (size: number): number => size * limitedVerticalScaleRatio;
     
     const fontScale = (size: number): number => {
-      const scaledSize = size * scaleRatio;
+      const scaledSize = size * limitedScaleRatio;
       return Math.max(size * 0.8, Math.min(scaledSize, size * 1.2));
     };
 

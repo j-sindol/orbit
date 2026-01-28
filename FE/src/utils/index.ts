@@ -1,2 +1,3 @@
 // Utils exports
-export { scale, verticalScale, fontScale } from './responsive';
+export { fontScale, scale, verticalScale } from './responsive';
+export * from './styles/index';

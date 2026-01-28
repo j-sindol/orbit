@@ -1,7 +1,24 @@
 import { Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
+import { useResponsive } from '@/hooks/useResponsive';
+import {
+  bgPrimary,
+  bgSecondary,
+  bgTransparent,
+  borderPrimary,
+  borderWidth,
+  borderRadius,
+  center,
+  fontSize,
+  fontWeight,
+  h,
+  mb,
+  textBackground,
+  textPrimary,
+} from '@/utils/styles';
+import { createResponsiveStyles } from '@/utils/styles';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, TextStyle, TouchableOpacity, ViewStyle } from 'react-native';
+import { ActivityIndicator, TextStyle, TouchableOpacity, ViewStyle } from 'react-native';
 
 interface ButtonProps {
   title: string;
@@ -22,7 +39,28 @@ export function Button({
   style,
   textStyle,
 }: ButtonProps) {
+  const { scale, verticalScale, fontScale } = useResponsive();
   const isDisabled = disabled || loading;
+
+  const styles = createResponsiveStyles(
+    {
+      button: [
+        h(scale(SIZES.buttonHeight - 2)),
+        borderRadius(scale(SIZES.borderRadius.md)),
+        center,
+        mb(scale(SIZES.spacing.sm + SIZES.spacing.xs)),
+      ],
+      primary: [bgPrimary],
+      secondary: [bgSecondary],
+      outline: [bgTransparent, borderWidth(scale(1)), borderPrimary],
+      disabled: [{ opacity: 0.5 }],
+      text: [fontSize(fontScale(SIZES.fontSize.large)), fontWeight['600']],
+      primaryText: [textBackground],
+      secondaryText: [textBackground],
+      outlineText: [textPrimary],
+    },
+    { scale, verticalScale, fontScale }
+  );
 
   return (
     <TouchableOpacity
@@ -44,40 +82,3 @@ export function Button({
     </TouchableOpacity>
   );
 }
-
-const styles = StyleSheet.create({
-  button: {
-    height: SIZES.buttonHeight - 2, // 약간 작게 조정
-    borderRadius: SIZES.borderRadius.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: SIZES.spacing.sm + SIZES.spacing.xs,
-  },
-  primary: {
-    backgroundColor: COLORS.primary,
-  },
-  secondary: {
-    backgroundColor: COLORS.secondary,
-  },
-  outline: {
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  text: {
-    fontSize: SIZES.fontSize.large,
-    fontWeight: '600',
-  },
-  primaryText: {
-    color: COLORS.background,
-  },
-  secondaryText: {
-    color: COLORS.background,
-  },
-  outlineText: {
-    color: COLORS.primary,
-  },
-});
