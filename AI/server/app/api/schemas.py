@@ -3,6 +3,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 
+# (임시) 오디오 요청 스키마
 class ChatRequest(BaseModel):
     user_id: str
     request_id: str
@@ -12,6 +13,7 @@ class ChatRequest(BaseModel):
     )
 
 
+# (임시) 답변 반환 스키마
 class ChatResponse(BaseModel):
     request_id: str
     user_text: str
@@ -22,6 +24,20 @@ class ChatResponse(BaseModel):
     )
 
 
+# (임시) 멀티턴 테스트용 텍스트 요청 스키마
+class TextChatRequest(BaseModel):
+    request_id: str
+    user_text: str
+
+
+# (임시) 멀티턴 테스트용 텍스트 반환 스키마
+class TextChatResponse(BaseModel):
+    request_id: str
+    user_text: str
+    ai_text: str
+
+
+# (임시) 데일리 리포트 요청 스키마
 class DailyReportRequest(BaseModel):
     user_id: str
     request_id: str
@@ -31,6 +47,7 @@ class DailyReportRequest(BaseModel):
     )
 
 
+# (임시) 데일리 리포트 반환 스키마
 class DailyReportResponse(BaseModel):
     request_id: str
     user_id: str

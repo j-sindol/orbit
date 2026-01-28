@@ -1,9 +1,18 @@
+import json
+
 from app.api.reports import router as reports_router
-from app.api.schemas import ChatRequest, ChatResponse
+from app.api.schemas import (
+    ChatRequest,
+    ChatResponse,
+    TextChatRequest,
+    TextChatResponse,
+)
+from app.services.llm_chat_history import append_exchange, load_recent
 from app.services.llm_handler import LLMHandler
 from app.services.pipeline import process_chat
 from app.services.stt_handler import STTHandler
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 router = APIRouter()
 router.include_router(reports_router)
@@ -27,6 +36,106 @@ def get_llm_service(request: Request) -> LLMHandler:
     return llm_service
 
 
+@router.post("/chat/text_process", response_model=TextChatResponse)
+async def chat_text_process(
+    request: TextChatRequest,
+    llm_service: LLMHandler = Depends(get_llm_service),
+):
+    """
+    멀티턴 테스트용 텍스트 입력 라우터
+
+    Args:
+        request (TextChatRequest): 사용자 입력 ex) {"request_id": "1", "user_text": "안녕"}
+        llm_service (LLMHandler, optional): LLM 핸들러. Defaults to Depends(get_llm_service).
+
+    Raises:
+        HTTPException: LLM 핸들러가 초기화되지 않았을 때 발생
+
+    Returns:
+        TextChatResponse: AI 응답 ex) {"request_id": "1", "user_text": "안녕", "ai_text": "안녕하세요"}
+    """
+    try:
+        history = load_recent(limit=5)
+        messages = []
+        for item in history:
+            messages.append(("user", item["user"]))
+            messages.append(("assistant", item["ai"]))
+        messages.append(("user", request.user_text))
+
+        ai_text = await llm_service.generate_response(
+            request.user_text,
+            messages=messages,
+        )
+        append_exchange(request.user_text, ai_text)
+
+        return TextChatResponse(
+            request_id=request.request_id,
+            user_text=request.user_text,
+            ai_text=ai_text,
+        )
+    except Exception as e:
+        print(f"Error processing text chat: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/chat/text_stream")
+def chat_text_stream(
+    request: TextChatRequest,
+    llm_service: LLMHandler = Depends(get_llm_service),
+):
+    """
+    멀티턴 테스트용 텍스트 입력 라우터 (스트리밍)
+
+    Args:
+        request (TextChatRequest): 사용자 입력 ex) {"request_id": "1", "user_text": "안녕"}
+        llm_service (LLMHandler, optional): LLM 핸들러. Defaults to Depends(get_llm_service).
+
+    Returns:
+        StreamingResponse: AI 응답
+
+    Yields:
+        _type_: _description_
+    """
+    history = load_recent(limit=5)
+    messages = []
+    for item in history:
+        messages.append(("user", item["user"]))
+        messages.append(("assistant", item["ai"]))
+    messages.append(("user", request.user_text))
+
+    def event_iter():
+        full_text = ""
+        try:
+            if not hasattr(llm_service, "generate_response_stream"):
+                ai_text = ""
+            else:
+                for sentence in llm_service.generate_response_stream(
+                    request.user_text,
+                    messages=messages,
+                ):
+                    if full_text and (not full_text.endswith((" ", "\n"))):
+                        full_text += " "
+                    full_text += sentence
+                    payload = json.dumps(
+                        {"type": "sentence", "text": sentence},
+                        ensure_ascii=False,
+                    )
+                    yield f"data: {payload}\n\n"
+
+                ai_text = full_text
+
+            append_exchange(request.user_text, ai_text)
+            yield 'data: {"type": "done"}\n\n'
+        except Exception as e:
+            payload = json.dumps(
+                {"type": "error", "detail": str(e)},
+                ensure_ascii=False,
+            )
+            yield f"data: {payload}\n\n"
+
+    return StreamingResponse(event_iter(), media_type="text/event-stream")
+
+
 @router.post("/chat/process", response_model=ChatResponse)
 async def chat_process(
     request: ChatRequest,
@@ -34,16 +143,16 @@ async def chat_process(
     llm_service: LLMHandler = Depends(get_llm_service),
 ):
     """
-    _summary_
+    오디오 입력 - LLM - 오디오 생성 프로세스 라우터
 
     Args:
-        request (ChatRequest): _description_
+        request (ChatRequest): 사용자 입력 ex) {"request_id": "1", "audio_data": "base64_audio_data"}
 
     Raises:
-        HTTPException: _description_
+        HTTPException: LLM 핸들러가 초기화되지 않았을 때 발생
 
     Returns:
-        _type_: _description_
+        ChatResponse: AI 응답 ex) {"request_id": "1", "user_text": "안녕", "ai_text": "안녕하세요", "audio_data": "base64_audio_data"}
     """
     try:
         # 전체 AI 파이프라인 실행 (STT -> LLM -> TTS)
