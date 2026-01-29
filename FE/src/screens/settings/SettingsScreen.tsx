@@ -5,11 +5,13 @@ import { useRegistrationStore } from '@/store/registrationStore';
 import { bgBackground, createResponsiveStyles, flex1, fontSize } from '@/utils/styles';
 import { useNavigation } from '@react-navigation/native';
 import React from 'react';
-import { View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform, StatusBar, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function SettingsScreen() {
   const navigation = useNavigation();
+  const safeArea = useSafeAreaInsets();
+  const safeTop = safeArea.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
 
   const styles = createResponsiveStyles(
@@ -32,11 +34,11 @@ export function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: safeTop, paddingLeft: safeArea.left, paddingRight: safeArea.right }]}>
       <View style={styles.content}>
         <Text style={styles.title} fontWeight="bold">설정</Text>
         <Button title="등록 초기화 (시연용)" onPress={handleResetRegistration} variant="primary" />
       </View>
-    </SafeAreaView>
+    </View>
   );
 }

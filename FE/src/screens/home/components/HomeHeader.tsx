@@ -2,10 +2,10 @@ import { Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
-    createResponsiveStyles,
-    fontSize,
-    mb,
-    mt,
+  createResponsiveStyles,
+  fontSize,
+  mb,
+  mt,
 } from '@/utils/styles';
 import React from 'react';
 import { View } from 'react-native';
@@ -21,7 +21,7 @@ export function HomeHeader({ nickname, hasDevice: _hasDevice, hasChildProfile: _
 
   const styles = createResponsiveStyles(
     {
-      header: [mt(verticalScale(SIZES.spacing.xl)), mb(verticalScale(SIZES.spacing.lg))],
+      header: [mt(verticalScale(SIZES.spacing.xl)), mb(verticalScale(SIZES.spacing.xl))],
       welcomeText: [
         fontSize(fontScale(SIZES.fontSize.xlarge)),
         { color: COLORS.text },

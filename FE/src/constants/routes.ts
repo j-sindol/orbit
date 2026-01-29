@@ -9,6 +9,5 @@ export const ROUTES = {
   // Main Tabs
   HOME: 'Home',
   REPORT: 'Report',
-  VOICE: 'Voice',
   SETTINGS: 'Settings',
 } as const;

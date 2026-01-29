@@ -2,11 +2,12 @@ import { Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
-    center,
-    createResponsiveStyles,
-    fontSize,
-    mb,
-    py,
+  cardShadow,
+  center,
+  createResponsiveStyles,
+  fontSize,
+  mb,
+  py,
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
@@ -32,7 +33,7 @@ export function DailyReportSection({
       container: [mb(verticalScale(SIZES.spacing.xl))],
       sectionTitle: [
         fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.primary },
+        { color: COLORS.text },
         mb(scale(SIZES.spacing.md)),
       ],
       reportCard: [
@@ -41,6 +42,7 @@ export function DailyReportSection({
           borderRadius: scale(SIZES.borderRadius.lg),
           padding: scale(SIZES.spacing.lg),
           minHeight: scale(100),
+          ...cardShadow,
         },
       ],
       reportButton: [center, py(scale(SIZES.spacing.xl))],

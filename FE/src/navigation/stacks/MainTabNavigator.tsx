@@ -1,35 +1,31 @@
-import { Text } from '@/components/common';
-import { ROUTES } from '@/constants';
-import { HomeScreen, SettingsScreen } from '@/screens';
+import { COLORS, ROUTES } from '@/constants';
+import { HomeScreen, ReportScreen, SettingsScreen } from '@/screens';
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import React from 'react';
-import { Platform, View } from 'react-native';
+import { Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MainTabParamList } from '../types';
-
-// Screens (will be created later)
-// import { HomeScreen } from '@/screens/home';
-// import { ReportScreen } from '@/screens/report';
-// import { VoiceScreen } from '@/screens/voice';
-// import { SettingsScreen } from '@/screens/settings';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export function MainTabNavigator() {
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#000000',
-        tabBarInactiveTintColor: '#666666',
+        tabBarActiveTintColor: COLORS.primary,
+        tabBarInactiveTintColor: COLORS.primary + '80',
         tabBarShowLabel: false, // 아이콘만 표시
         tabBarStyle: {
-          paddingTop: Platform.OS === 'android' ? 8 : 4,
-          paddingBottom: Platform.OS === 'android' ? 8 : 20,
-          height: Platform.OS === 'android' ? 60 : 80,
+          paddingTop: Platform.OS === 'android' ? 6 : 4,
+          paddingBottom: insets.bottom ? 16 : 20,
+          height: Platform.OS === 'android' ? 70 : 80,
         },
         tabBarItemStyle: {
-          paddingVertical: 4,
+          paddingTop: 2,
+          paddingBottom: 20,
         },
       }}
     >
@@ -44,19 +40,10 @@ export function MainTabNavigator() {
       />
       <Tab.Screen
         name={ROUTES.REPORT}
-        component={PlaceholderScreen}
+        component={ReportScreen}
         options={{
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="document-text" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name={ROUTES.VOICE}
-        component={PlaceholderScreen}
-        options={{
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="mic" size={size} color={color} />
           ),
         }}
       />
@@ -70,14 +57,5 @@ export function MainTabNavigator() {
         }}
       />
     </Tab.Navigator>
-  );
-}
-
-// Placeholder component (will be replaced with actual screens)
-function PlaceholderScreen() {
-  return (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-      <Text>화면 준비 중...</Text>
-    </View>
   );
 }

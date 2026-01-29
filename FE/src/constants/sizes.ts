@@ -14,10 +14,13 @@ export const SIZES = {
     xl: 16,
   },
   fontSize: {
+    xsmall: 10,
     small: 12,
+    normal: 14,
     medium: 16,
     large: 18,
-    xlarge: 22,
+    xlarge: 20,
+    xxlarge: 22,
   },
   buttonHeight: 50,
   paddingTop: {
