@@ -3,7 +3,7 @@ import React from 'react';
 import { Text as RNText, TextProps as RNTextProps, StyleSheet } from 'react-native';
 
 interface TextProps extends RNTextProps {
-  fontWeight?: 'regular' | 'medium' | 'bold';
+  fontWeight?: 'thin' | 'extraLight' | 'light' | 'regular' | 'medium' | 'semibold' | 'bold' | 'extraBold' | 'black';
 }
 
 export function Text({ style, fontWeight = 'regular', ...props }: TextProps) {

@@ -49,6 +49,11 @@ export function LoginScreen() {
     console.log('Login:', data);
   };
 
+  const onTempLogin = () => {
+    console.log('[개발용] 메인화면으로 이동');
+    navigation.navigate('MainTabs', undefined);
+  }
+
   const styles = useMemo(
     () =>
       StyleSheet.create({
@@ -63,7 +68,7 @@ export function LoginScreen() {
           flexGrow: 1,
         },
         headerContainer: {
-          paddingTop: Platform.OS === 'ios' ? verticalScale(50) : verticalScale(20),
+          paddingTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(16),
           paddingBottom: scale(16),
           marginBottom: scale(32),
         },
@@ -126,6 +131,18 @@ export function LoginScreen() {
           marginTop: scale(24),
         },
         loginButtonText: {
+          color: '#FFFFFF',
+          fontSize: fontScale(16),
+        },
+        tempButton: {
+          backgroundColor: '#FFA500',
+          borderRadius: scale(8),
+          height: scale(50),
+          justifyContent: 'center',
+          alignItems: 'center',
+          marginTop: scale(16),
+        },
+        tempButtonText: {
           color: '#FFFFFF',
           fontSize: fontScale(16),
         },
@@ -228,10 +245,19 @@ export function LoginScreen() {
               {errors.password?.message && <Text style={styles.errorText} fontWeight="regular">{errors.password.message}</Text>}
             </View>
 
+            {/* 로그인 버튼 */}
             <TouchableOpacity style={styles.loginButton} onPress={handleSubmit(onSubmit)}>
               <Text style={styles.loginButtonText} fontWeight="medium">로그인</Text>
             </TouchableOpacity>
 
+            {/* 개발용: 메인 화면으로 바로 이동 버튼 */}
+            {__DEV__ && (
+              <TouchableOpacity style={styles.tempButton} onPress={onTempLogin}>
+                <Text style={styles.tempButtonText} fontWeight="medium">[개발용] 메인 화면으로 이동</Text>
+              </TouchableOpacity>
+            )}
+
+            {/* Footer */}
             <View style={styles.footer}>
               <Text style={styles.footerText} fontWeight="regular">아직 계정이 없으신가요? </Text>
               <TouchableOpacity onPress={() => navigation.navigate('Register')}>
