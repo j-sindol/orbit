@@ -1,3 +1,4 @@
+// src/screens/auth/LoginScreen.tsx
 import { Text } from '@/components/common';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
