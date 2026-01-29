@@ -55,5 +55,5 @@ async def link_device(
     # 3) 연동
     user.device_id = device.id
 
-    await db.commit()
+    # await db.commit()
     return device.id, device.serial_no
