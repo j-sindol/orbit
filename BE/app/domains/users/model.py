@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from sqlalchemy import Date, DateTime, String, Text, func
+from sqlalchemy import Date, DateTime, String, Text, func, Integer, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import Base
@@ -13,6 +13,13 @@ class User(Base):
     __table_args__ = {"schema": "orbit"}
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+
+    device_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("orbit.devices.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     pw: Mapped[str] = mapped_column(Text, nullable=False)
 

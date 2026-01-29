@@ -2,6 +2,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import String, Integer
 from app.core.db.base import Base
 
+
 class Device(Base):
     __tablename__ = "devices"
     __table_args__ = {"schema": "orbit"}
