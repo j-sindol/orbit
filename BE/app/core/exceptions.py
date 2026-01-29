@@ -1,3 +1,6 @@
+# app/core/exceptions.py
+
+
 class AppError(Exception):
     status_code = 500
     code = "APP_ERROR"
@@ -7,14 +10,19 @@ class AppError(Exception):
         super().__init__(message)
 
 
+class ConflictError(AppError):
+    status_code = 409
+    code = "CONFLICT"
+
+
 class NotFoundError(AppError):
     status_code = 404
     code = "NOT_FOUND"
 
 
-class ConflictError(AppError):
-    status_code = 409
-    code = "CONFLICT"
+class AuthenticationError(AppError):
+    status_code = 401
+    code = "AUTHENTICATION_ERROR"
 
 
 class ValidationError(AppError):
