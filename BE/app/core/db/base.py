@@ -1,4 +1,4 @@
-# app/core/db_base.py
+# app/core/db/base.py
 from sqlalchemy.orm import DeclarativeBase
 
 class Base(DeclarativeBase):

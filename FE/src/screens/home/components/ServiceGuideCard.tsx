@@ -2,10 +2,11 @@ import { Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
-    createResponsiveStyles,
-    flexRow,
-    fontSize,
-    mb,
+  cardShadow,
+  createResponsiveStyles,
+  flexRow,
+  fontSize,
+  mb,
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
@@ -18,15 +19,14 @@ export function ServiceGuideCard() {
       {
         card: [
           {
-            backgroundColor: COLORS.primary + '0A',
-            borderColor: COLORS.primary + '30',
-            borderWidth: 1.5,
+            backgroundColor: '#FFFFFF',
             borderRadius: scale(SIZES.borderRadius.lg),
-            padding: scale(16),
+            padding: scale(12),
+            ...cardShadow,
           },
           mb(verticalScale(SIZES.spacing.lg)),
         ],
-        content: [flexRow, { gap: scale(16), alignItems: 'center' }],
+        content: [flexRow, { gap: scale(10), alignItems: 'center' }],
         iconContainer: [
           {
             width: scale(56),  
@@ -35,15 +35,15 @@ export function ServiceGuideCard() {
             alignItems: 'center' as const,
           },
         ],
-        textContainer: [{ flex: 1 }],
+        textContainer: [{ flex: 1}],
         title: [
-          fontSize(fontScale(SIZES.fontSize.medium + 1)),
+          fontSize(fontScale(SIZES.fontSize.medium)),
           { color: COLORS.primary },
           mb(scale(10)),
         ],
         description: [
           fontSize(fontScale(SIZES.fontSize.small)),
-          { color: COLORS.text, lineHeight: fontScale(22) },
+          { color: COLORS.text, lineHeight: fontScale(20) },
         ],
         highlight: [{ color: COLORS.primary }],
       },

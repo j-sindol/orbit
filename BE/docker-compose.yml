@@ -1,4 +1,18 @@
 services:
+  npm:
+    image: 'jc21/nginx-proxy-manager:latest'
+    container_name: npm
+    restart: unless-stopped
+    ports:
+      - '80:80'      # HTTP (인증서 발급용)
+      - '8181:81'    # 관리자 페이지
+      - '443:443'    # HTTPS
+    volumes:
+      - ./npm/data:/data
+      - ./npm/letsencrypt:/etc/letsencrypt
+    networks:
+      - edge_net
+
   mosquitto:
     image: eclipse-mosquitto
     container_name: mosquitto
@@ -51,8 +65,6 @@ services:
         condition: service_healthy
       mosquitto:
         condition: service_started
-    ports:
-      - "8800:8000"
     networks:
       - internal_net
       - edge_net

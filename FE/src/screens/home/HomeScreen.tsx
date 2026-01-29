@@ -6,8 +6,8 @@ import { bgBackground, createResponsiveStyles, flex1, px } from '@/utils/styles'
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import React, { useCallback, useState } from 'react';
-import { ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform, ScrollView, StatusBar, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChildProfileCard } from './components/ChildProfileCard';
 import { DailyReportSection } from './components/DailyReportSection';
 import { DeviceStatusCard } from './components/DeviceStatusCard';
@@ -33,8 +33,10 @@ export function HomeScreen({
 }: HomeScreenProps) {
 
   const navigation = useNavigation<HomeScreenNavigationProp>();
+  const insets = useSafeAreaInsets();
+  const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
-  
+
   // 등록 상태 관리
   const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState } = useRegistrationStore();
   const [dailyReport, setDailyReport] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export function HomeScreen({
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: topInset, paddingLeft: insets.left, paddingRight: insets.right}]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* 헤더 */}
         <HomeHeader
@@ -152,6 +154,6 @@ export function HomeScreen({
         {/* 타임라인 */}
         <TimelineSection isFullyRegistered={isFullyRegistered} />
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

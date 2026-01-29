@@ -2,10 +2,10 @@ import { Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
-    createResponsiveStyles,
-    flexRow,
-    fontSize,
-    mb,
+  createResponsiveStyles,
+  flexRow,
+  fontSize,
+  mb
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
@@ -29,24 +29,27 @@ export function DeviceStatusCard({ status }: DeviceStatusCardProps) {
       container: [mb(verticalScale(SIZES.spacing.xl))],
       sectionTitle: [
         fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.primary },
+        { color: COLORS.text },
         mb(scale(SIZES.spacing.md)),
       ],
       statusContainer: [
         flexRow,
         {
+          width: '100%',
           flexWrap: 'wrap' as const,
-          gap: scale(SIZES.spacing.sm),
+          gap: scale(SIZES.spacing.md),
         },
       ],
       statusChip: [
         {
+          flex: 1,
           backgroundColor: COLORS.accent,
           borderRadius: scale(SIZES.borderRadius.xl),
-          paddingHorizontal: scale(16),
-          paddingVertical: scale(12),
+          paddingHorizontal: scale(8),
+          paddingVertical: scale(8),
           flexDirection: 'row' as const,
           alignItems: 'center' as const,
+          justifyContent: 'center' as const,
           gap: scale(8),
         },
       ],
