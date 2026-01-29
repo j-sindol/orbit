@@ -32,6 +32,7 @@ export function RegisterScreen() {
   const navigation = useNavigation<RegisterScreenNavigationProp>();
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
 
@@ -41,6 +42,7 @@ export function RegisterScreen() {
   const {
     control,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<RegisterFormData>({
     resolver: yupResolver(registerSchema),
@@ -56,11 +58,16 @@ export function RegisterScreen() {
 
   const onSubmit = async (data: RegisterFormData) => {
     const birthRaw = (data.birthDate || '').trim();
+    if (birthRaw.length > 0 && birthRaw.length !== 8) {
+      setError('birthDate', { type: 'manual', message: '생년월일 8자리를 입력해주세요.' });
+      return;
+    }
     const birth =
       birthRaw.length === 8
         ? `${birthRaw.slice(0, 4)}-${birthRaw.slice(4, 6)}-${birthRaw.slice(6, 8)}`
         : null;
     const name = (data.name || '').trim();
+    setApiError(null);
     setIsSubmitting(true);
     try {
       await register({
@@ -72,7 +79,18 @@ export function RegisterScreen() {
       });
       navigation.navigate('MainTabs', undefined);
     } catch (error) {
-      console.warn('Register failed:', error);
+      const status =
+        typeof error === 'object' &&
+        error !== null &&
+        'status' in error &&
+        typeof (error as { status?: number }).status === 'number'
+          ? (error as { status: number }).status
+          : null;
+      if (status === 409) {
+        setError('email', { type: 'manual', message: '이미 등록된 이메일입니다.' });
+      } else {
+        setApiError('회원가입에 실패했습니다. 입력값을 확인해주세요.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -219,6 +237,7 @@ export function RegisterScreen() {
                 )}
               />
               {errors.email?.message && <Text style={styles.errorText} fontWeight="regular">{errors.email.message}</Text>}
+              {apiError && <Text style={styles.errorText} fontWeight="regular">{apiError}</Text>}
             </View>
 
             <View style={styles.inputGroup}>
