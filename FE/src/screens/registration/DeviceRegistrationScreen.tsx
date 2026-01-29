@@ -1,0 +1,193 @@
+import { Button, Text } from '@/components/common';
+import { COLORS, SIZES } from '@/constants';
+import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
+import { useResponsive } from '@/hooks/useResponsive';
+import type { RootStackParamList } from '@/navigation/types';
+import type { DeviceStatus } from '@/store/registrationStore';
+import { useRegistrationStore } from '@/store/registrationStore';
+import {
+  bgBackground,
+  createResponsiveStyles,
+  flex1,
+  fontSize,
+  mb,
+  textPrimary,
+  textSecondary
+} from '@/utils/styles';
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNavigation } from '@react-navigation/native';
+import type { StackNavigationProp } from '@react-navigation/stack';
+import React, { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+const PRIMARY_BLUE = COLORS.primary;
+const PLACEHOLDER_GRAY = COLORS.secondary;
+
+type DeviceRegistrationNavigationProp =
+  StackNavigationProp<RootStackParamList, 'DeviceRegistration'>;
+
+export function DeviceRegistrationScreen() {
+  
+
+  const navigation = useNavigation<DeviceRegistrationNavigationProp>();
+  const { scale, verticalScale, fontScale } = useResponsive();
+  const [serialNumber, setSerialNumber] = useState('');
+
+  const styles = createResponsiveStyles(
+    {
+      container: [flex1, bgBackground],
+      scrollContent: [
+        {
+          flexGrow: 1,
+        },
+      ],
+      headerContainer: [
+        {
+          paddingTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(16),
+          paddingBottom: scale(16),
+          marginBottom: scale(32),
+        },
+      ],
+      header: [
+        {
+          flexDirection: 'row' as const,
+          alignItems: 'center' as const,
+          justifyContent: 'center' as const,
+          paddingHorizontal: scale(16),
+        },
+        mb(scale(SIZES.spacing.md)),
+      ],
+      form: [
+        {
+          paddingHorizontal: scale(16),
+        },
+      ],
+      backButton: {
+        position: 'absolute' as const,
+        left: scale(8),
+        width: scale(24),
+        height: scale(24),
+        justifyContent: 'center' as const,
+        alignItems: 'center' as const,
+      },
+      title: [
+        {
+          fontSize: fontScale(20),
+          color: PRIMARY_BLUE,
+          textAlign: 'center' as const,
+        },
+      ],
+      label: [
+        fontSize(fontScale(SIZES.fontSize.large)),
+        textPrimary,
+        mb(scale(SIZES.spacing.xs)),
+      ],
+      description: [
+        fontSize(fontScale(SIZES.fontSize.medium)),
+        textSecondary,
+        mb(scale(SIZES.spacing.lg)),
+      ],
+      inputContainer: [
+        {
+          borderBottomWidth: 2,
+          borderBottomColor: PRIMARY_BLUE,
+          paddingBottom: scale(6),
+        },
+      ],
+      input: [
+        fontSize(fontScale(SIZES.fontSize.medium)),
+        textPrimary,
+        { paddingVertical: scale(10) },
+      ],
+      buttonContainer: [
+        {
+          marginTop: verticalScale(SIZES.spacing.md),
+        },
+      ],
+    },
+    { scale, verticalScale, fontScale }
+  );
+
+  const handleRegister = async () => {
+    if (!serialNumber.trim()) {
+      console.log('시리얼 넘버를 입력해주세요');
+      return;
+    }
+  
+    console.log('기기 등록:', serialNumber);
+    useRegistrationStore.getState().setDeviceRegistered(true);
+    const deviceStatus: DeviceStatus = {
+      batteryPercent: 100,
+      isOnline: true,
+      isOperating: true,
+    };
+    useRegistrationStore.getState().setDeviceInfo(deviceStatus);
+    
+  
+    // 기기 등록 상태를 AsyncStorage에 저장
+    try {
+      await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, 'true');
+      await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_INFO, JSON.stringify(deviceStatus));
+    } catch (error) {
+      console.error('기기 등록 상태 저장 실패:', error);
+    }
+  
+    navigation.navigate('ChildProfile');
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={flex1}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* 헤더 */}
+          <View style={styles.headerContainer}>
+            <View style={styles.header}>
+              <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+                <Ionicons name="chevron-back" size={24} color="#000" />
+              </TouchableOpacity>
+              <Text style={styles.title} fontWeight="bold">기기 등록</Text>
+            </View>
+          </View>
+
+          <View style={styles.form}>
+            {/* 시리얼 넘버 입력 */}
+            <View>
+              <Text style={styles.label} fontWeight="bold">시리얼 넘버</Text>
+              <Text style={styles.description} fontWeight="regular">
+                보유하신 기기의 시리얼 넘버를 입력해주세요.
+              </Text>
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={styles.input}
+                  placeholder="시리얼 넘버를 입력해주세요"
+                  placeholderTextColor={PLACEHOLDER_GRAY}
+                  value={serialNumber}
+                  onChangeText={setSerialNumber}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+            </View>
+
+            {/* 등록 버튼 */}
+            <View style={styles.buttonContainer}>
+              <Button
+                title="기기 등록"
+                onPress={handleRegister}
+                variant="primary"
+              />
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

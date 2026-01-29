@@ -1,5 +1,6 @@
 import { Text } from '@/components/common';
 import { ROUTES } from '@/constants';
+import { HomeScreen, SettingsScreen } from '@/screens';
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import React from 'react';
@@ -34,7 +35,7 @@ export function MainTabNavigator() {
     >
       <Tab.Screen
         name={ROUTES.HOME}
-        component={PlaceholderScreen}
+        component={HomeScreen}
         options={{
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="home" size={size} color={color} />
@@ -61,7 +62,7 @@ export function MainTabNavigator() {
       />
       <Tab.Screen
         name={ROUTES.SETTINGS}
-        component={PlaceholderScreen}
+        component={SettingsScreen}
         options={{
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="settings" size={size} color={color} />

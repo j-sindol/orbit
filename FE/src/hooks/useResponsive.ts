@@ -3,7 +3,7 @@ import { useWindowDimensions } from 'react-native';
 
 const BASE_WIDTH = 375;
 const BASE_HEIGHT = 812;
-const MAX_SCALE = 1.3; 
+const MAX_SCALE = 1.0; 
 const MIN_SCALE = 0.8;
 
 export function useResponsive() {

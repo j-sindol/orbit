@@ -1,12 +1,14 @@
 // Navigation types
-import type { NavigatorScreenParams } from '@react-navigation/native';
 
 export type RootStackParamList = {
   // Auth screens
   Login: undefined;
   Register: undefined;
+  //Registration screens
+  DeviceRegistration: undefined;
+  ChildProfile: undefined;
   // Main Tabs
-  MainTabs: NavigatorScreenParams<MainTabParamList>;
+  MainTabs: undefined;
 };
 
 export type MainTabParamList = {

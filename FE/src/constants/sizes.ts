@@ -15,9 +15,9 @@ export const SIZES = {
   },
   fontSize: {
     small: 12,
-    medium: 14,
-    large: 16,
-    xlarge: 20,
+    medium: 16,
+    large: 18,
+    xlarge: 22,
   },
   buttonHeight: 50,
   paddingTop: {

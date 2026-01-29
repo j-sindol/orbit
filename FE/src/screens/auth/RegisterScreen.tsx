@@ -66,7 +66,7 @@ export function RegisterScreen() {
           flexGrow: 1,
         },
         headerContainer: {
-          paddingTop: Platform.OS === 'ios' ? verticalScale(50) : verticalScale(20),
+          paddingTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(16),
           paddingBottom: scale(16),
           marginBottom: scale(32),
         },

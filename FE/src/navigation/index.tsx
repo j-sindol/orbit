@@ -3,7 +3,12 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import type { RootStackParamList } from './types';
 import { MainTabNavigator } from './stacks/MainTabNavigator';
-import { LoginScreen, RegisterScreen } from '@/screens';
+import { 
+  LoginScreen, 
+  RegisterScreen,
+  DeviceRegistrationScreen,
+  ChildProfileScreen,
+} from '@/screens';
 import { ROUTES } from '@/constants';
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -19,6 +24,8 @@ export function AppNavigator() {
       >
         <Stack.Screen name={ROUTES.LOGIN} component={LoginScreen} />
         <Stack.Screen name={ROUTES.REGISTER} component={RegisterScreen} />
+        <Stack.Screen name={ROUTES.DEVICE_REGISTRATION} component={DeviceRegistrationScreen} />
+        <Stack.Screen name={ROUTES.CHILD_PROFILE} component={ChildProfileScreen} />
         <Stack.Screen name="MainTabs" component={MainTabNavigator} />
       </Stack.Navigator>
     </NavigationContainer>

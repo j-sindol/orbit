@@ -6,9 +6,10 @@ import {
   bgSecondary,
   bgTransparent,
   borderPrimary,
-  borderWidth,
   borderRadius,
+  borderWidth,
   center,
+  createResponsiveStyles,
   fontSize,
   fontWeight,
   h,
@@ -16,7 +17,6 @@ import {
   textBackground,
   textPrimary,
 } from '@/utils/styles';
-import { createResponsiveStyles } from '@/utils/styles';
 import React from 'react';
 import { ActivityIndicator, TextStyle, TouchableOpacity, ViewStyle } from 'react-native';
 
@@ -45,16 +45,23 @@ export function Button({
   const styles = createResponsiveStyles(
     {
       button: [
-        h(scale(SIZES.buttonHeight - 2)),
+        h(scale(SIZES.buttonHeight)),
         borderRadius(scale(SIZES.borderRadius.md)),
         center,
-        mb(scale(SIZES.spacing.sm + SIZES.spacing.xs)),
+        mb(scale(SIZES.spacing.xs)),
       ],
       primary: [bgPrimary],
       secondary: [bgSecondary],
-      outline: [bgTransparent, borderWidth(scale(1)), borderPrimary],
+      outline: [
+        bgTransparent, 
+        borderWidth(scale(2)), 
+        borderPrimary
+      ],
       disabled: [{ opacity: 0.5 }],
-      text: [fontSize(fontScale(SIZES.fontSize.large)), fontWeight['600']],
+      text: [
+        fontSize(fontScale(SIZES.fontSize.large)), 
+        fontWeight['600']
+      ],
       primaryText: [textBackground],
       secondaryText: [textBackground],
       outlineText: [textPrimary],
@@ -77,7 +84,12 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={variant === 'outline' ? COLORS.primary : COLORS.background} />
       ) : (
-        <Text style={[styles.text, styles[`${variant}Text`], textStyle]} fontWeight="medium">{title}</Text>
+        <Text 
+          style={[styles.text, styles[`${variant}Text`], textStyle]} 
+          fontWeight="semibold"
+        >
+          {title}
+        </Text>
       )}
     </TouchableOpacity>
   );
