@@ -19,8 +19,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const PRIMARY_BLUE = COLORS.primary;
 const PLACEHOLDER_GRAY = COLORS.secondary;
@@ -29,9 +29,9 @@ type DeviceRegistrationNavigationProp =
   StackNavigationProp<RootStackParamList, 'DeviceRegistration'>;
 
 export function DeviceRegistrationScreen() {
-  
-
   const navigation = useNavigation<DeviceRegistrationNavigationProp>();
+  const insets = useSafeAreaInsets();
+  const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
   const [serialNumber, setSerialNumber] = useState('');
 
@@ -85,7 +85,7 @@ export function DeviceRegistrationScreen() {
         mb(scale(SIZES.spacing.xs)),
       ],
       description: [
-        fontSize(fontScale(SIZES.fontSize.medium)),
+        fontSize(fontScale(SIZES.fontSize.normal)),
         textSecondary,
         mb(scale(SIZES.spacing.lg)),
       ],
@@ -97,7 +97,7 @@ export function DeviceRegistrationScreen() {
         },
       ],
       input: [
-        fontSize(fontScale(SIZES.fontSize.medium)),
+        fontSize(fontScale(SIZES.fontSize.normal)),
         textPrimary,
         { paddingVertical: scale(10) },
       ],
@@ -138,7 +138,7 @@ export function DeviceRegistrationScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: topInset, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={flex1}
@@ -188,6 +188,6 @@ export function DeviceRegistrationScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }

@@ -25,6 +25,7 @@ export interface ChildProfile {
   childId: string;
   name: string;
   ageInMonths: number;
+  gender?: 'M' | 'F';
   profileImage?: string;
   notes?: string[];
 }

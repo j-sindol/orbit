@@ -5,13 +5,16 @@ import { useFonts } from 'expo-font';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+const WEB_APP_MAX_WIDTH = 428;
 
 // 앱이 준비될 때까지 스플래시 화면 유지
 ExpoSplashScreen.preventAutoHideAsync();
 
 export default function App() {
+  const { width: windowWidth } = useWindowDimensions();
   const [fontsLoaded] = useFonts({
     'Pretendard-Thin': require('@/assets/fonts/Pretendard-Thin.otf'),
     'Pretendard-ExtraLight': require('@/assets/fonts/Pretendard-ExtraLight.otf'),
@@ -81,11 +84,18 @@ export default function App() {
     );
   }
 
-  // 준비되면 앱 렌더링
+  const isWeb = Platform.OS === 'web';
+  const appWidth = isWeb ? Math.min(windowWidth, WEB_APP_MAX_WIDTH) : undefined;
+
   return (
     <SafeAreaProvider>
-      <View style={styles.container} onLayout={onLayoutRootView}>
-        <AppNavigator />
+      <View
+        style={[styles.container, isWeb && styles.containerWeb]}
+        onLayout={onLayoutRootView}
+      >
+        <View style={[styles.inner, isWeb && appWidth != null && { width: appWidth }]}>
+          <AppNavigator />
+        </View>
         <StatusBar style="auto" />
       </View>
     </SafeAreaProvider>
@@ -95,5 +105,14 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  containerWeb: {
+    alignItems: 'center',
+    backgroundColor: '#f5f5f5',
+  },
+  inner: {
+    flex: 1,
+    width: '100%',
+    maxWidth: WEB_APP_MAX_WIDTH,
   },
 });

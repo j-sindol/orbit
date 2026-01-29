@@ -4,6 +4,7 @@ export { RegisterScreen } from './auth/RegisterScreen';
 export { HomeScreen } from './home/HomeScreen';
 export { ChildProfileScreen } from './registration/ChildProfileScreen';
 export { DeviceRegistrationScreen } from './registration/DeviceRegistrationScreen';
+export { ReportScreen } from './report/ReportScreen';
 export { SettingsScreen } from './settings/SettingsScreen';
 export { SplashScreen } from './splash/SplashScreen';
 

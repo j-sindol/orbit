@@ -16,8 +16,12 @@ export * from './colors';
 // Border
 export * from './border';
 
+// Shadow
+export * from './shadow';
+
 // Typography
 export * from './typography';
 
 // Responsive
 export * from './responsive';
+

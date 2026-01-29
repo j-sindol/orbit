@@ -18,14 +18,16 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const PRIMARY_BLUE = COLORS.primary;
 const PLACEHOLDER_GRAY = COLORS.secondary;
 
 export function ChildProfileScreen() {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
   const [name, setName] = useState('');
   const [birthDate, setBirthDate] = useState('');
@@ -96,7 +98,7 @@ export function ChildProfileScreen() {
         },
       ],
       input: [
-        fontSize(fontScale(SIZES.fontSize.large)),
+        fontSize(fontScale(SIZES.fontSize.normal)),
         textPrimary,
         { paddingVertical: scale(8) },
       ],
@@ -201,6 +203,7 @@ export function ChildProfileScreen() {
       childId: 'local-' + Date.now(),
       name: name.trim(),
       ageInMonths: getAgeInMonths(birthDate.trim()),
+      gender: gender,
       notes: notesTags.length > 0 ? notesTags : undefined,
     };
 
@@ -218,7 +221,7 @@ export function ChildProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: topInset, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={flex1}
@@ -342,6 +345,6 @@ export function ChildProfileScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }

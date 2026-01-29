@@ -2,12 +2,14 @@ import { Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
-    center,
-    createResponsiveStyles,
-    flex1,
-    flexRow,
-    fontSize,
-    mb,
+  cardShadow,
+  center,
+  createResponsiveStyles,
+  flex1,
+  flexRow,
+  fontSize,
+  mb,
+  ml,
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
@@ -17,6 +19,7 @@ interface ChildProfile {
   childId: string;
   name: string;
   ageInMonths: number;
+  gender?: 'M' | 'F';
   profileImage?: string;
   notes?: string[];
 }
@@ -30,41 +33,41 @@ export function ChildProfileCard({ profile }: ChildProfileCardProps) {
 
   const styles = createResponsiveStyles(
     {
-      container: [mb(verticalScale(SIZES.spacing.xl))],
+      container: [mb(verticalScale(SIZES.spacing.lg))],
       sectionTitle: [
         fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.primary },
+        { color: COLORS.text },
         mb(scale(SIZES.spacing.md)),
       ],
       card: [
         {
-          backgroundColor: COLORS.background,
-          borderWidth: 2,
-          borderColor: COLORS.primary,
+          backgroundColor: '#FFFFFF',
           borderRadius: scale(SIZES.borderRadius.lg),
           padding: scale(SIZES.spacing.lg),
+          ...cardShadow,
         },
       ],
-      cardContent: [flexRow, { gap: scale(SIZES.spacing.md) }],
+      cardContent: [flexRow, { gap: scale(SIZES.spacing.lg) }],
       profileImage: [
         {
           width: scale(80),
           height: scale(80),
           borderRadius: scale(40),
-          backgroundColor: COLORS.secondary + '30',
+          backgroundColor: COLORS.primary + '10',
         },
       ],
       profileInfo: [flex1],
       childName: [
         fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.text },
+        { color: COLORS.primary },
         mb(scale(SIZES.spacing.sm)),
+        ml(scale(SIZES.spacing.sm)),
       ],
       notesContainer: [
         flexRow,
         {
           flexWrap: 'wrap' as const,
-          gap: scale(SIZES.spacing.xs),
+          gap: scale(SIZES.spacing.sm),
         },
       ],
       noteChip: [
@@ -72,7 +75,8 @@ export function ChildProfileCard({ profile }: ChildProfileCardProps) {
           backgroundColor: COLORS.accent,
           borderRadius: scale(SIZES.borderRadius.md),
           paddingHorizontal: scale(12),
-          paddingVertical: scale(6),
+          paddingVertical: scale(4),
+          
         },
       ],
       noteText: [
@@ -92,12 +96,13 @@ export function ChildProfileCard({ profile }: ChildProfileCardProps) {
             <Image source={{ uri: profile.profileImage }} style={styles.profileImage} />
           ) : (
             <View style={[styles.profileImage, center]}>
-              <Ionicons name="person" size={scale(40)} color={COLORS.secondary} />
+              <Ionicons name="person" size={scale(40)} color={COLORS.primary} />
             </View>
           )}
           <View style={styles.profileInfo}>
             <Text style={styles.childName} fontWeight="bold">
-              {profile.name}({profile.ageInMonths}개월) 🔄
+              {profile.name}{' '}({profile.ageInMonths}개월){' '}
+              {profile.gender === 'M' ? '♂' : profile.gender === 'F' ? '♀' : ''}
             </Text>
             {profile.notes && profile.notes.length > 0 && (
               <View style={styles.notesContainer}>
