@@ -56,13 +56,16 @@ def create_access_token(*, sub: str, expires_minutes: int | None = None) -> str:
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=JWT_ALGORITHM)
 
+
 def decode_access_token(token: str) -> dict[str, Any]:
     return jwt.decode(token, SECRET_KEY, algorithms=[JWT_ALGORITHM])
+
 
 # ===== Refresh Token (random + DB hash) =====
 def create_refresh_token_raw() -> str:
     # URL-safe, 충분히 긴 랜덤 토큰
     return secrets.token_urlsafe(48)
+
 
 def hash_refresh_token(raw_refresh_token: str) -> str:
     """
@@ -76,6 +79,7 @@ def hash_refresh_token(raw_refresh_token: str) -> str:
         digestmod=hashlib.sha256,
     ).hexdigest()
     return digest
+
 
 def refresh_expires_at() -> datetime:
     return utcnow() + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)

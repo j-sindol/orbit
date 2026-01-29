@@ -1,17 +1,26 @@
 # app/api/dependencies.py
-from fastapi import Header, HTTPException
+from __future__ import annotations
 
+
+from fastapi import Depends, Header
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+from app.core.db.session import get_db
 from app.core.security import decode_access_token
+from app.core.exceptions import AuthenticationError
+from app.domains.users.model import User
 
 
 def get_current_user_id(
     authorization: str | None = Header(default=None),
 ) -> int:
     """
-    Authorization: Bearer <access_token>
+    로그인 유저의 access token으로 user id를 알아내는 함수
     """
     if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing access token")
+        raise AuthenticationError("Missing access token")
 
     token = authorization.replace("Bearer ", "", 1)
 
@@ -19,6 +28,18 @@ def get_current_user_id(
         payload = decode_access_token(token)
         user_id = int(payload.get("sub"))
     except Exception:
-        raise HTTPException(status_code=401, detail="Invalid access token")
+        raise AuthenticationError("Invalid access token")
 
     return user_id
+
+
+async def get_current_user(
+    user_id: int = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    user = await db.scalar(select(User).where(User.id == user_id))
+
+    if user is None:
+        raise AuthenticationError("User not found")
+
+    return user
