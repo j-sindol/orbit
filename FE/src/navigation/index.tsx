@@ -10,17 +10,22 @@ import {
   ChildProfileScreen,
 } from '@/screens';
 import { ROUTES } from '@/constants';
+import { useAuthStore } from '@/store';
 
 const Stack = createStackNavigator<RootStackParamList>();
 
 export function AppNavigator() {
+  const { isAuthenticated, hasHydrated } = useAuthStore();
+  if (!hasHydrated) {
+    return null;
+  }
   return (
     <NavigationContainer>
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
         }}
-        initialRouteName={ROUTES.LOGIN}
+        initialRouteName={isAuthenticated ? 'MainTabs' : ROUTES.LOGIN}
       >
         <Stack.Screen name={ROUTES.LOGIN} component={LoginScreen} />
         <Stack.Screen name={ROUTES.REGISTER} component={RegisterScreen} />

@@ -1,3 +1,3 @@
 // src/store/index.ts
-// Store exports
-export {};
+export * from './authStore';
+export * from './registrationStore';

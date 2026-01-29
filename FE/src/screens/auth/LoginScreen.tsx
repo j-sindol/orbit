@@ -2,6 +2,7 @@
 import { Text } from '@/components/common';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
+import { useAuthStore } from '@/store';
 import { loginSchema, type LoginFormData } from '@/utils/validation';
 import { Ionicons } from '@expo/vector-icons';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -31,10 +32,13 @@ const ERROR_RED = '#FF0000';
 export function LoginScreen() {
   const navigation = useNavigation<LoginScreenNavigationProp>();
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
 
   const { scale, verticalScale, fontScale } = useResponsive();
+  const { login } = useAuthStore();
 
   const {
     control,
@@ -49,8 +53,22 @@ export function LoginScreen() {
     },
   });
 
-  const onSubmit = (data: LoginFormData) => {
-    console.log('Login:', data);
+  const onSubmit = async (data: LoginFormData) => {
+    setApiError(null);
+    setIsSubmitting(true);
+    try {
+      await login(data.email, data.password);
+      navigation.navigate('MainTabs', undefined);
+    } catch (error) {
+      const detail =
+        typeof error === 'object' &&
+        error !== null &&
+        'data' in error &&
+        (error as { data?: { detail?: string } }).data?.detail;
+      setApiError(detail || '로그인에 실패했습니다. 이메일/비밀번호를 확인해주세요.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const onTempLogin = () => {
@@ -133,6 +151,9 @@ export function LoginScreen() {
           justifyContent: 'center',
           alignItems: 'center',
           marginTop: scale(24),
+        },
+        loginButtonDisabled: {
+          opacity: 0.6,
         },
         loginButtonText: {
           color: '#FFFFFF',
@@ -250,9 +271,14 @@ export function LoginScreen() {
             </View>
 
             {/* 로그인 버튼 */}
-            <TouchableOpacity style={styles.loginButton} onPress={handleSubmit(onSubmit)}>
+            <TouchableOpacity
+              style={[styles.loginButton, isSubmitting && styles.loginButtonDisabled]}
+              onPress={handleSubmit(onSubmit)}
+              disabled={isSubmitting}
+            >
               <Text style={styles.loginButtonText} fontWeight="medium">로그인</Text>
             </TouchableOpacity>
+            {apiError && <Text style={styles.errorText} fontWeight="regular">{apiError}</Text>}
 
             {/* 개발용: 메인 화면으로 바로 이동 버튼 */}
             {__DEV__ && (

@@ -1,0 +1,31 @@
+import { apiRequest } from './client';
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface TokenResponse {
+  token_type: string;
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+}
+
+export interface RefreshRequest {
+  refresh_token: string;
+}
+
+export async function login(payload: LoginRequest): Promise<TokenResponse> {
+  return apiRequest<TokenResponse>('/api/v1/app/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function refresh(payload: RefreshRequest): Promise<TokenResponse> {
+  return apiRequest<TokenResponse>('/api/v1/app/auth/refresh', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}

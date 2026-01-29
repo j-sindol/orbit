@@ -3,11 +3,26 @@ from fastapi import APIRouter, Depends, status, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.session import get_db
-from app.api.dependencies import get_current_user_id
+from app.api.dependencies import get_current_user, get_current_user_id
 from app.domains.users import service
-from app.domains.users.schema import DeviceLinkRequest, DeviceLinkResponse
+from app.domains.users.schema import DeviceLinkRequest, DeviceLinkResponse, UserMeResponse
 
 router = APIRouter(prefix="/app/users", tags=["users"])
+
+
+@router.get("/me", response_model=UserMeResponse)
+async def get_me(user=Depends(get_current_user)):
+    """
+    현재 유저 정보 조회
+    """
+    return UserMeResponse(
+        id=user.id,
+        email=user.email,
+        nickname=user.nickname,
+        name=user.name,
+        birth=user.birth,
+        device_id=user.device_id,
+    )
 
 
 @router.delete("/me", status_code=status.HTTP_200_OK)
@@ -16,7 +31,7 @@ async def delete_me(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    access 토큰만으로 회원 탈퇴
+    access 토큰으로 회원 탈퇴
     """
     try:
         await service.delete_user(db, user_id=user_id)
@@ -36,9 +51,7 @@ async def link_device(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    기기 연동
-    POST /api/v1/app/users/device
-    body: { "serial_no": "..." }
+    Serial no으로 기기 연동
     """
     try:
         device_id, serial_no = await service.link_device(

@@ -1,3 +1,3 @@
 // src/services/api/index.ts
-// API exports
-export {};
+export * as authApi from './auth';
+export * as usersApi from './users';

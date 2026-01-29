@@ -1,6 +1,7 @@
 import { ROUTES, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
+import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { bgBackground, createResponsiveStyles, flex1, px } from '@/utils/styles';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -32,6 +33,7 @@ export function HomeScreen({
   onProfileRegister,
 }: HomeScreenProps) {
 
+  const { nickname: storedNickname } = useAuthStore();
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
@@ -113,7 +115,7 @@ export function HomeScreen({
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* 헤더 */}
         <HomeHeader
-          nickname={nickname}
+          nickname={storedNickname || nickname}
           hasDevice={deviceRegistered}
           hasChildProfile={childProfileRegistered}
         />

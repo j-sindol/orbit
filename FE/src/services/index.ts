@@ -1,3 +1,2 @@
 // src/services/index.ts
-// Services exports
-export {};
+export * from './api';

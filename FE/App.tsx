@@ -1,6 +1,7 @@
 import { COLORS } from '@/constants';
 import { AppNavigator } from '@/navigation';
 import { SplashScreen } from '@/screens';
+import { useAuthStore } from '@/store';
 import { useFonts } from 'expo-font';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -15,6 +16,7 @@ ExpoSplashScreen.preventAutoHideAsync();
 
 export default function App() {
   const { width: windowWidth } = useWindowDimensions();
+  const { hydrate } = useAuthStore();
   const [fontsLoaded] = useFonts({
     'Pretendard-Thin': require('@/assets/fonts/Pretendard-Thin.otf'),
     'Pretendard-ExtraLight': require('@/assets/fonts/Pretendard-ExtraLight.otf'),
@@ -53,6 +55,7 @@ export default function App() {
             await new Promise(resolve => setTimeout(resolve, 100));
           }
           
+          await hydrate();
           setIsReady(true);
         }
       } catch (e) {
