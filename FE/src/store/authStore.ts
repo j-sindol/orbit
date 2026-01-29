@@ -14,6 +14,13 @@ interface AuthState {
   isAuthenticated: boolean;
   hydrate: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
+  register: (payload: {
+    email: string;
+    password: string;
+    nickname: string;
+    name?: string | null;
+    birth?: string | null;
+  }) => Promise<void>;
   refreshTokens: () => Promise<boolean>;
   logout: () => Promise<void>;
 }
@@ -118,6 +125,32 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ nickname: profile.nickname });
     } catch (error) {
       console.warn('Failed to load profile after login:', error);
+    }
+  },
+  register: async (payload) => {
+    const result = await authApi.register(payload);
+    const issuedAt = Date.now();
+    await Promise.all([
+      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN, result.access_token),
+      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN, result.refresh_token),
+      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE, result.token_type),
+      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.EXPIRES_IN, String(result.expires_in)),
+      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT, String(issuedAt)),
+    ]);
+    set({
+      accessToken: result.access_token,
+      refreshToken: result.refresh_token,
+      tokenType: result.token_type,
+      expiresIn: result.expires_in,
+      tokenIssuedAt: issuedAt,
+      isAuthenticated: true,
+    });
+    try {
+      const profile = await usersApi.getMe(result.access_token);
+      await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.NICKNAME, profile.nickname);
+      set({ nickname: profile.nickname });
+    } catch (error) {
+      console.warn('Failed to load profile after register:', error);
     }
   },
   refreshTokens: async () => {

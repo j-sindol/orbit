@@ -1,6 +1,7 @@
 import { Text } from '@/components/common';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
+import { useAuthStore } from '@/store';
 import { registerSchema, type RegisterFormData } from '@/utils/validation';
 import { Ionicons } from '@expo/vector-icons';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -30,10 +31,12 @@ const ERROR_RED = '#FF0000';
 export function RegisterScreen() {
   const navigation = useNavigation<RegisterScreenNavigationProp>();
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
 
   const { scale, verticalScale, fontScale } = useResponsive();
+  const { register } = useAuthStore();
 
   const {
     control,
@@ -51,8 +54,28 @@ export function RegisterScreen() {
     },
   });
 
-  const onSubmit = (data: RegisterFormData) => {
-    console.log('Register:', data);
+  const onSubmit = async (data: RegisterFormData) => {
+    const birthRaw = (data.birthDate || '').trim();
+    const birth =
+      birthRaw.length === 8
+        ? `${birthRaw.slice(0, 4)}-${birthRaw.slice(4, 6)}-${birthRaw.slice(6, 8)}`
+        : null;
+    const name = (data.name || '').trim();
+    setIsSubmitting(true);
+    try {
+      await register({
+        email: data.email,
+        password: data.password,
+        nickname: data.nickname,
+        name: name.length > 0 ? name : null,
+        birth,
+      });
+      navigation.navigate('MainTabs', undefined);
+    } catch (error) {
+      console.warn('Register failed:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const styles = useMemo(
@@ -305,6 +328,7 @@ export function RegisterScreen() {
             <TouchableOpacity
               style={styles.registerButton}
               onPress={handleSubmit(onSubmit)}
+              disabled={isSubmitting}
             >
               <Text style={styles.registerButtonText} fontWeight="medium">회원가입</Text>
             </TouchableOpacity>

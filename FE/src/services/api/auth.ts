@@ -12,12 +12,27 @@ export interface TokenResponse {
   expires_in: number;
 }
 
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  nickname: string;
+  name?: string | null;
+  birth?: string | null;
+}
+
 export interface RefreshRequest {
   refresh_token: string;
 }
 
 export async function login(payload: LoginRequest): Promise<TokenResponse> {
   return apiRequest<TokenResponse>('/api/v1/app/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function register(payload: RegisterRequest): Promise<TokenResponse> {
+  return apiRequest<TokenResponse>('/api/v1/app/auth/register', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
