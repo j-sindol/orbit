@@ -19,7 +19,7 @@
 * **Web Framework:** `fastapi`, `uvicorn`, `pydantic`
 * **STT:** `faster-whisper`
 * **LLM:** `google-genai` (Gemini 2.0 Flash Lite 연동)
-* **TTS:** `fish-speech` (PyTorch 기반)
+* **TTS:** `gpt-sovits` (GPT-SoVITS 기반)
 * **Audio Processing:** `pyaudio` (또는 `io`, `base64` 표준 라이브러리 활용)
 
 ## 4. 기능 상세 명세
@@ -64,7 +64,7 @@
 ### 4.4. TTS (음성 출력)
 
 * **역할:** 생성된 텍스트를 유아 친화적인 음성으로 변환.
-* **모델:** `fish-speech`
+* **모델:** `gpt-sovits` (GPT-SoVITS)
 * **출력 처리:** 생성된 오디오를 파일로 저장하지 않고 **BytesIO 스트림**으로 반환.
 * **입력/출력:** AI Text → Bytes Object (In-Memory)
 
@@ -80,7 +80,7 @@
 * **역할:** 하루 동안의 log 데이터를 기반으로 요약 리포트 텍스트를 생성.
 * **요청/응답:** JSON
 * **Endpoint:** `POST /api/v1/ai/reports/daily`
-* **비고:** MVP 단계에서는 뼈대(더미 응답)로 구성하며, 추후 LLM 호출 로직을 붙입니다.
+* **비고:** 현재는 `history/chat_history.json` 기반의 임시 입력으로 LLM을 호출해 `report_text`를 생성합니다.
 
 ## 5. 데이터 흐름 (Pipeline)
 
@@ -91,7 +91,7 @@
 3. **Process:**
 * `[STT]` `Bytes` 객체를 `faster-whisper`에 입력하여 텍스트 변환.
 * `[LLM]` 텍스트를 Gemini API에 전송하여 답변 생성.
-* `[TTS]` 답변 텍스트를 Fish-speech로 변환하되, 결과물을 메모리 버퍼(`BytesIO`)에 기록.
+* `[TTS]` 답변 텍스트를 GPT-SoVITS로 변환하되, 결과물을 메모리 버퍼(`BytesIO`)에 기록.
 
 4. **Encode:** TTS 결과물(`Bytes`)을 다시 Base64 문자열로 인코딩.
 
@@ -124,7 +124,7 @@
 
 ### 6.3. [Medium Priority] TTS 속도 최적화
 
-* **Streaming TTS:** Fish-speech의 스트리밍 모드 적용 (현재는 턴 단위 생성).
+* **Streaming TTS:** GPT-SoVITS 스트리밍/저지연 적용 (현재는 턴 단위 생성).
 * **Caching:** 자주 사용하는 문장(인사, 추임새 등) 캐싱 처리.
 
 ---
@@ -154,7 +154,8 @@ AI/
     │   │   ├── bootstrap.py          # 서비스 초기화 오케스트레이션(load/configure)
     │   │   ├── stt_handler.py        # Whisper (BytesIO 입력 처리)
     │   │   ├── llm_handler.py        # Gemini API 핸들러
-    │   │   ├── tts_handler.py        # Fish-speech (Bytes 반환)
+    │   │   ├── tts_handler.py        # GPT-SoVITS (Bytes 반환)
+    │   │   ├── daily_report.py       # history 기반 일일 리포트 생성(임시)
     │   │   └── pipeline.py           # Decode -> STT -> LLM -> TTS -> Encode
     │   │
     │   └── utils/

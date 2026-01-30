@@ -177,8 +177,8 @@ pyrightconfig.json
 
 # AI
 specification.md
-resources/models/
-resources/prompts/
+resources/
 test/
 test_stt_sample.py
 config.yaml
+vendor/

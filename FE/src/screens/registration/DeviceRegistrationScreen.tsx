@@ -8,13 +8,13 @@ import type { ChildProfile } from '@/store/registrationStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { childrenApi, usersApi } from '@/services';
 import {
-  bgBackground,
-  createResponsiveStyles,
-  flex1,
-  fontSize,
-  mb,
-  textPrimary,
-  textSecondary
+    bgBackground,
+    createResponsiveStyles,
+    flex1,
+    fontSize,
+    mb,
+    textPrimary,
+    textSecondary
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
