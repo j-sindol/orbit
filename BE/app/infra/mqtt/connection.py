@@ -1,9 +1,18 @@
+import asyncio
+import json
+import logging
 import os
 
-import paho.mqtt.client as mqtt
+import aiomqtt
+from app.core.db.session import SessionLocal
+from app.domains.telemetry.schema import MQTTMessageSchema
+from app.domains.telemetry.service import save_sensor_data
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 # 환경 변수 로드
 MQTT_BROKER = os.getenv("MQTT_BROKER", "mosquitto")
@@ -14,57 +23,46 @@ MQTT_TOPIC = os.getenv("MQTT_TOPIC", "sensor/data")
 MQTT_USERNAME = os.getenv("MQTT_USERNAME")
 MQTT_PASSWORD = os.getenv("MQTT_PASSWORD")
 
-client = mqtt.Client()
 
+# 메시지 수신 함수
+async def run_mqtt_listener():
+    while True:
+        try:
+            logger.info(f"[MQTT Broker 연결 시도]: {MQTT_BROKER}:{MQTT_PORT}")
 
-# 연결 콜백
-def on_connect(client, userdata, flags, rc):
-    if rc == 0:
-        print(
-            f"[MQTT Broker 연결 성공] ({MQTT_BROKER}:{MQTT_PORT})", flush=True
-        )
-        client.subscribe(MQTT_TOPIC)
-    else:
-        print(f"[MQTT 연결 실패] Code: {rc}", flush=True)
+            # 비동기 Context Manager 사용
+            async with aiomqtt.Client(
+                hostname=MQTT_BROKER,
+                port=MQTT_PORT,
+                username=MQTT_USERNAME,
+                password=MQTT_PASSWORD,
+            ) as client:
 
+                logger.info("[MQTT Broker 연결 성공 - 구독 시작]")
+                await client.subscribe(MQTT_TOPIC)
 
-# 메시지 수신 콜백
-def on_message(client, userdata, msg):
+                # 메시지가 오면 바로 실행 (Non-blocking)
+                async for message in client.messages:
+                    try:
+                        payload = message.payload.decode()
+                        json_data = json.loads(payload)
 
-    try:
-        payload = msg.payload.decode()
-        # DB 저장 로직 추가 예정
-        print(
-            f"[메시지 도착]: [토픽]={msg.topic} -> [페이로드]={payload}",
-            flush=True,
-        )
-    except Exception as e:
-        print(f"[메시지 수신 중 에러 발생]: {e}", flush=True)
+                        validated_data = MQTTMessageSchema(**json_data)
 
+                        # DB 저장
+                        async with SessionLocal() as db:
+                            await save_sensor_data(db, validated_data)
 
-# 콜백 등록
-client.on_connect = on_connect
-client.on_message = on_message
+                    except json.JSONDecodeError:
+                        logger.error(
+                            f"[MQTT JSON 형식 오류]: {message.payload}"
+                        )
+                    except Exception as e:
+                        logger.error(f"[MQTT 메시지 처리 오류]: {e}")
 
-
-# MQTT 시작
-def start_mqtt():
-    try:
-        if MQTT_USERNAME and MQTT_PASSWORD:
-            client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
-            print(
-                f"[MQTT 인증 정보 설정 완료]: (User: {MQTT_USERNAME})",
-                flush=True,
-            )
-
-        # 연결 시도
-        client.connect(MQTT_BROKER, MQTT_PORT, 60)
-        client.loop_start()
-    except Exception as e:
-        print(f"[MQTT 시작 실패: {e}")
-
-
-# MQTT 종료
-def stop_mqtt():
-    client.loop_stop()
-    client.disconnect()
+        except aiomqtt.MqttError as e:
+            logger.error(f"[MQTT 연결 끊김] (5초 후 재시도): {e}")
+            await asyncio.sleep(5)
+        except Exception as e:
+            logger.error(f"[MQTT 에러 발생]: {e}")
+            await asyncio.sleep(5)
