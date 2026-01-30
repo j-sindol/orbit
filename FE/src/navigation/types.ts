@@ -7,8 +7,11 @@ export type RootStackParamList = {
   //Registration screens
   DeviceRegistration: undefined;
   ChildProfile: undefined;
-  // Main Tabs
-  MainTabs: undefined;
+  // Main Tabs (초기 탭 지정 가능)
+  MainTabs: { screen: keyof MainTabParamList } | undefined;
+  // Settings Tabs
+  PasswordReconfirm: undefined;
+  MyPage: undefined;
 };
 
 export type MainTabParamList = {

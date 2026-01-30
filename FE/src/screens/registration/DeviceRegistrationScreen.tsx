@@ -6,13 +6,13 @@ import type { RootStackParamList } from '@/navigation/types';
 import type { DeviceStatus } from '@/store/registrationStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import {
-  bgBackground,
-  createResponsiveStyles,
-  flex1,
-  fontSize,
-  mb,
-  textPrimary,
-  textSecondary
+    bgBackground,
+    createResponsiveStyles,
+    flex1,
+    fontSize,
+    mb,
+    textPrimary,
+    textSecondary
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -122,6 +122,9 @@ export function DeviceRegistrationScreen() {
       batteryPercent: 100,
       isOnline: true,
       isOperating: true,
+      serial_no: serialNumber.trim(),
+      model_name: 'OrbitCare-V1',
+      firmware_version: 'v1.0',
     };
     useRegistrationStore.getState().setDeviceInfo(deviceStatus);
     
