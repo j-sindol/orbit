@@ -1,6 +1,6 @@
 import { ASYNC_STORAGE_KEYS } from "@/constants/keys";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { usersApi } from "@/services";
+import { childrenApi, usersApi } from "@/services";
 import { create } from "zustand";
 
 interface RegistrationState {
@@ -14,6 +14,7 @@ interface RegistrationState {
     setChildProfile: (profile: ChildProfile|null) => void;
     initializeRegistrationState: () => Promise<void>;
     syncDeviceRegisteredFromServer: (accessToken: string) => Promise<void>;
+    syncChildProfileFromServer: (accessToken: string) => Promise<void>;
     resetRegistrationState: () => Promise<void>;
 }
 
@@ -81,6 +82,40 @@ export const useRegistrationStore = create<RegistrationState>((set) => ({
             console.warn('Failed to sync device registration state:', error);
         }
     },
+    syncChildProfileFromServer: async (accessToken: string) => {
+        try {
+            const child = await childrenApi.getChild(accessToken);
+            const mapped = mapChildResponseToProfile(child);
+            set({ childProfileRegistered: true, childProfile: mapped });
+            await Promise.all([
+                AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED, 'true'),
+                AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA, JSON.stringify(mapped)),
+            ]);
+        } catch (error) {
+            const err = error as { status?: number; data?: unknown };
+            const detail =
+              err?.data && typeof err.data === 'object' && 'detail' in err.data
+                ? (err.data as { detail?: string }).detail
+                : null;
+            if (err?.status === 404 || detail === 'Child not found') {
+                set({ childProfileRegistered: false, childProfile: null });
+                await Promise.all([
+                    AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED),
+                    AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA),
+                ]);
+                return;
+            }
+            if (err?.status === 400 && detail === 'Device not linked') {
+                set({ childProfileRegistered: false, childProfile: null });
+                await Promise.all([
+                    AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED),
+                    AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA),
+                ]);
+                return;
+            }
+            console.warn('Failed to sync child profile:', error);
+        }
+    },
     resetRegistrationState: async () => {
         try {
             await Promise.all([
@@ -100,3 +135,39 @@ export const useRegistrationStore = create<RegistrationState>((set) => ({
         }
     },
 }));
+
+function parseNotes(notes: string | null | undefined): string[] | undefined {
+  if (!notes) return undefined;
+  const parsed = notes
+    .split('\n')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : undefined;
+}
+
+function mapChildResponseToProfile(child: {
+  id: number;
+  name: string;
+  birth: string;
+  gender: 'M' | 'F';
+  notes: string | null;
+}): ChildProfile {
+  return {
+    childId: String(child.id),
+    name: child.name,
+    ageInMonths: getAgeInMonthsFromDateString(child.birth),
+    gender: child.gender,
+    notes: parseNotes(child.notes),
+  };
+}
+
+function getAgeInMonthsFromDateString(dateStr: string): number {
+  const normalized = dateStr.replace(/-/g, '');
+  const y = parseInt(normalized.slice(0, 4), 10);
+  const m = parseInt(normalized.slice(4, 6), 10);
+  const d = parseInt(normalized.slice(6, 8), 10);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return 0;
+  const birth = new Date(y, m - 1, d);
+  const today = new Date();
+  return (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth());
+}

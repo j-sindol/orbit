@@ -4,8 +4,9 @@ import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { useAuthStore } from '@/store';
+import type { ChildProfile } from '@/store/registrationStore';
 import { useRegistrationStore } from '@/store/registrationStore';
-import { usersApi } from '@/services';
+import { childrenApi, usersApi } from '@/services';
 import {
   bgBackground,
   createResponsiveStyles,
@@ -117,6 +118,27 @@ export function DeviceRegistrationScreen() {
     },
     { scale, verticalScale, fontScale }
   );
+
+  const parseNotes = (notes: string | null | undefined): string[] | undefined => {
+    if (!notes) return undefined;
+    const parsed = notes
+      .split('\n')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return parsed.length > 0 ? parsed : undefined;
+  };
+
+  const getAgeInMonthsFromDateString = (dateStr: string): number => {
+    const normalized = dateStr.replace(/-/g, '');
+    const y = parseInt(normalized.slice(0, 4), 10);
+    const m = parseInt(normalized.slice(4, 6), 10);
+    const d = parseInt(normalized.slice(6, 8), 10);
+    if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return 0;
+    const birth = new Date(y, m - 1, d);
+    const today = new Date();
+    return (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth());
+  };
+
   const handleRegister = async () => {
     const trimmedSerial = serialNumber.trim();
     if (!trimmedSerial) {
@@ -148,14 +170,44 @@ export function DeviceRegistrationScreen() {
       await usersApi.linkDevice(token, trimmedSerial);
       useRegistrationStore.getState().setDeviceRegistered(true);
 
-    // 기기 등록 상태를 AsyncStorage에 저장
+      // 기기 등록 상태를 AsyncStorage에 저장
       try {
         await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, 'true');
       } catch (error) {
-      console.error('기기 등록 상태 저장 실패:', error);
+        console.error('기기 등록 상태 저장 실패:', error);
       }
 
-      navigation.navigate('ChildProfile');
+      try {
+        const child = await childrenApi.getChild(token);
+        const childProfile: ChildProfile = {
+          childId: String(child.id),
+          name: child.name,
+          ageInMonths: getAgeInMonthsFromDateString(child.birth),
+          gender: child.gender,
+          notes: parseNotes(child.notes),
+        };
+        useRegistrationStore.getState().setChildProfileRegistered(true);
+        useRegistrationStore.getState().setChildProfile(childProfile);
+        try {
+          await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED, 'true');
+          await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA, JSON.stringify(childProfile));
+        } catch (_) {}
+        navigation.navigate('MainTabs' as never);
+        return;
+      } catch (error) {
+        const err = error as { status?: number; data?: unknown };
+        const detail =
+          err?.data && typeof err.data === 'object' && 'detail' in err.data
+            ? (err.data as { detail?: string }).detail
+            : null;
+        if (err?.status === 404 || detail === 'Child not found') {
+          navigation.navigate('ChildProfile' as never);
+          return;
+        }
+        // If child fetch fails for other reasons, continue to child registration.
+        navigation.navigate('ChildProfile' as never);
+        return;
+      }
     } catch (error) {
       const err = error as { status?: number; data?: unknown };
       const detail =

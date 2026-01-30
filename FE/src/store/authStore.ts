@@ -1,5 +1,6 @@
 import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
-import { authApi, usersApi } from '@/services';
+import { authApi, childrenApi, usersApi } from '@/services';
+import { useRegistrationStore } from '@/store/registrationStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
@@ -139,6 +140,33 @@ export const useAuthStore = create<AuthState>((set) => ({
         const profile = await usersApi.getMe(result.access_token);
         await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.NICKNAME, profile.nickname);
         set({ nickname: profile.nickname });
+        if (profile.device_id != null) {
+          useRegistrationStore.getState().setDeviceRegistered(true);
+          await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, 'true');
+          try {
+            const child = await childrenApi.getChild(result.access_token);
+            const childProfile = mapChildResponseToProfile(child);
+            useRegistrationStore.getState().setChildProfileRegistered(true);
+            useRegistrationStore.getState().setChildProfile(childProfile);
+            await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED, 'true');
+            await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA, JSON.stringify(childProfile));
+          } catch (error) {
+            const err = error as { status?: number; data?: unknown };
+            const detail =
+              err?.data && typeof err.data === 'object' && 'detail' in err.data
+                ? (err.data as { detail?: string }).detail
+                : null;
+            if (err?.status === 404 || detail === 'Child not found') {
+              useRegistrationStore.getState().setChildProfileRegistered(false);
+              useRegistrationStore.getState().setChildProfile(null);
+              await AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED);
+              await AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA);
+            }
+          }
+        } else {
+          useRegistrationStore.getState().setDeviceRegistered(false);
+          await AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED);
+        }
       } catch (error) {
         console.warn('Failed to load profile after login:', error);
       }
@@ -185,6 +213,33 @@ export const useAuthStore = create<AuthState>((set) => ({
       const profile = await usersApi.getMe(result.access_token);
       await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.NICKNAME, profile.nickname);
       set({ nickname: profile.nickname });
+      if (profile.device_id != null) {
+        useRegistrationStore.getState().setDeviceRegistered(true);
+        await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, 'true');
+        try {
+          const child = await childrenApi.getChild(result.access_token);
+          const childProfile = mapChildResponseToProfile(child);
+          useRegistrationStore.getState().setChildProfileRegistered(true);
+          useRegistrationStore.getState().setChildProfile(childProfile);
+          await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED, 'true');
+          await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA, JSON.stringify(childProfile));
+        } catch (error) {
+          const err = error as { status?: number; data?: unknown };
+          const detail =
+            err?.data && typeof err.data === 'object' && 'detail' in err.data
+              ? (err.data as { detail?: string }).detail
+              : null;
+          if (err?.status === 404 || detail === 'Child not found') {
+            useRegistrationStore.getState().setChildProfileRegistered(false);
+            useRegistrationStore.getState().setChildProfile(null);
+            await AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED);
+            await AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA);
+          }
+        }
+      } else {
+        useRegistrationStore.getState().setDeviceRegistered(false);
+        await AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED);
+      }
     } catch (error) {
       console.warn('Failed to load profile after register:', error);
     }
@@ -236,3 +291,39 @@ export const useAuthStore = create<AuthState>((set) => ({
     });
   },
 }));
+
+function parseNotes(notes: string | null | undefined): string[] | undefined {
+  if (!notes) return undefined;
+  const parsed = notes
+    .split('\n')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return parsed.length > 0 ? parsed : undefined;
+}
+
+function getAgeInMonthsFromDateString(dateStr: string): number {
+  const normalized = dateStr.replace(/-/g, '');
+  const y = parseInt(normalized.slice(0, 4), 10);
+  const m = parseInt(normalized.slice(4, 6), 10);
+  const d = parseInt(normalized.slice(6, 8), 10);
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return 0;
+  const birth = new Date(y, m - 1, d);
+  const today = new Date();
+  return (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth());
+}
+
+function mapChildResponseToProfile(child: {
+  id: number;
+  name: string;
+  birth: string;
+  gender: 'M' | 'F';
+  notes: string | null;
+}) {
+  return {
+    childId: String(child.id),
+    name: child.name,
+    ageInMonths: getAgeInMonthsFromDateString(child.birth),
+    gender: child.gender,
+    notes: parseNotes(child.notes),
+  };
+}
