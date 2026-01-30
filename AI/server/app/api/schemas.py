@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
@@ -53,3 +53,33 @@ class DailyReportResponse(BaseModel):
     user_id: str
     date: str
     report_text: str
+
+
+class TTSRequest(BaseModel):
+    request_id: str
+    text: str
+
+    voice_id: Optional[str] = None
+    reference_id: Optional[str] = None
+    reference_audio_data: Optional[str] = Field(
+        None, description="Base64 encoded audio string used as reference"
+    )
+    reference_text: Optional[str] = None
+
+    temperature: Optional[float] = None
+    top_p: Optional[float] = None
+    repetition_penalty: Optional[float] = None
+    seed: Optional[int] = None
+
+    speed: Optional[float] = None
+    volume: Optional[float] = None
+
+    format: str = Field("wav", description="Audio format: wav (default)")
+
+
+class TTSResponse(BaseModel):
+    request_id: str
+    audio_data: str = Field(..., description="Base64 encoded audio string")
+    mime_type: str = "audio/wav"
+    sample_rate: Optional[int] = None
+    engine: Optional[str] = None

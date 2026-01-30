@@ -1,13 +1,8 @@
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-from pydantic import (
-    AliasChoices,
-    BaseModel,
-    Field,
-    field_validator,
-    model_validator,
-)
+from pydantic import AliasChoices, BaseModel, Field, field_validator
+from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic_settings.sources import PydanticBaseSettingsSource
 
@@ -17,9 +12,23 @@ except Exception:  # pragma: no cover
     yaml = None
 
 
-class YamlConfigSettingsSource:
-    def __init__(self, yaml_path: Path):
+def _resolve_path_from_server_root(v: str) -> str:
+    if not v:
+        return v
+
+    p = Path(v)
+    if p.is_absolute():
+        return str(p)
+
+    server_root = Path(__file__).resolve().parents[2]
+    return str((server_root / p).resolve())
+
+
+class YamlConfigSettingsSource(PydanticBaseSettingsSource):
+    def __init__(self, settings_cls: type[BaseSettings], yaml_path: Path):
+        super().__init__(settings_cls)
         self.yaml_path = yaml_path
+        self._cached: Optional[Dict[str, Any]] = None
 
     def _normalize(self, obj: Any) -> Any:
         if isinstance(obj, dict):
@@ -32,20 +41,37 @@ class YamlConfigSettingsSource:
             return [self._normalize(v) for v in obj]
         return obj
 
-    def __call__(self) -> Dict[str, Any]:
+    def _read_yaml(self) -> Dict[str, Any]:
+        if self._cached is not None:
+            return self._cached
+
         if yaml is None:
-            return {}
+            self._cached = {}
+            return self._cached
         if not self.yaml_path.exists():
-            return {}
+            self._cached = {}
+            return self._cached
 
         data = yaml.safe_load(self.yaml_path.read_text(encoding="utf-8"))
         if data is None or not isinstance(data, dict):
-            return {}
+            self._cached = {}
+            return self._cached
 
         normalized = self._normalize(data)
-        if isinstance(normalized, dict):
-            return normalized
-        return {}
+        self._cached = normalized if isinstance(normalized, dict) else {}
+        return self._cached
+
+    def get_field_value(
+        self, field: FieldInfo, field_name: str
+    ) -> Tuple[Any, str, bool]:
+        data = self._read_yaml()
+        key = field_name.upper()
+        if key in data:
+            return data[key], key, False
+        return None, key, False
+
+    def __call__(self) -> Dict[str, Any]:
+        return self._read_yaml()
 
 
 class STTParams(BaseModel):
@@ -55,21 +81,48 @@ class STTParams(BaseModel):
     @field_validator("WHISPER_MODEL_PATH")
     @classmethod
     def _resolve_paths_from_server_root(cls, v: str) -> str:
-        if not v:
-            return v
-
-        p = Path(v)
-        if p.is_absolute():
-            return str(p)
-
-        server_root = Path(__file__).resolve().parents[2]
-        return str((server_root / p).resolve())
+        return _resolve_path_from_server_root(v)
 
 
 class LLMParams(BaseModel):
     LLM_MODEL_NAME: str = ""
     BASE_URL: str = ""
     SYSTEM_INSTRUCTION: str = ""
+
+
+class TTSParams(BaseModel):
+    TTS_CHECKPOINT_PATH: Optional[str] = None
+    TTS_ENGINE: Optional[str] = None
+    GPT_SOVITS_PRESET: Optional[str] = None
+    GPT_SOVITS_MODEL_ROOT: Optional[str] = None
+
+    GPT_SOVITS_TEXT_LANG: Optional[str] = None
+    GPT_SOVITS_PROMPT_LANG: Optional[str] = None
+    GPT_SOVITS_PROMPT_TEXT: Optional[str] = None
+    GPT_SOVITS_REFERENCE_WAV_PATH: Optional[str] = None
+
+    TOP_P: Optional[float] = None
+    TEMPERATURE: Optional[float] = None
+    REPETITION_PENALTY: Optional[float] = None
+    SEED: Optional[int] = None
+    SPEED: Optional[float] = None
+    FORMAT: Optional[str] = None
+
+    @field_validator("GPT_SOVITS_REFERENCE_WAV_PATH")
+    @classmethod
+    def _resolve_reference_wav_path(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return v
+        return _resolve_path_from_server_root(v)
+
+    @field_validator("TTS_CHECKPOINT_PATH", "GPT_SOVITS_MODEL_ROOT")
+    @classmethod
+    def _resolve_paths_from_server_root(
+        cls, v: Optional[str]
+    ) -> Optional[str]:
+        if not v:
+            return v
+        return _resolve_path_from_server_root(v)
 
 
 class Settings(BaseSettings):
@@ -89,7 +142,7 @@ class Settings(BaseSettings):
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> Tuple[PydanticBaseSettingsSource, ...]:
         yaml_path = Path(__file__).resolve().parents[2] / "config.yaml"
-        yaml_settings = YamlConfigSettingsSource(yaml_path)
+        yaml_settings = YamlConfigSettingsSource(settings_cls, yaml_path)
 
         return (
             init_settings,
@@ -107,22 +160,6 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices(
             "GMS_API_KEY",
             "gms_api_key",
-        ),
-    )
-
-    # Local Model Paths
-    WHISPER_MODEL_PATH: str = ""
-    TTS_CHECKPOINT_PATH: str = ""
-    COMPUTE_TYPE: str = ""
-
-    # LLM Params (config.yaml)
-    LLM_MODEL_NAME: str = ""
-    BASE_URL: str = ""
-    LLM_SYSTEM_INSTRUCTION: str = Field(
-        default="",
-        validation_alias=AliasChoices(
-            "LLM_SYSTEM_INSTRUCTION",
-            "llm_system_instruction",
         ),
     )
 
@@ -146,42 +183,27 @@ class Settings(BaseSettings):
         ),
     )
 
-    @model_validator(mode="after")
-    def _apply_nested_fallbacks(self):
-        if (not self.WHISPER_MODEL_PATH) and getattr(
-            getattr(self, "stt_param", None), "WHISPER_MODEL_PATH", ""
-        ):
-            self.WHISPER_MODEL_PATH = self.stt_param.WHISPER_MODEL_PATH
+    tts_param: Optional[TTSParams] = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "TTS_PARAMS",
+            "tts_params",
+            "TTS_PARAM",
+            "tts_param",
+        ),
+    )
 
-        if (not self.LLM_MODEL_NAME) and getattr(
-            getattr(self, "llm_param", None), "LLM_MODEL_NAME", ""
-        ):
-            self.LLM_MODEL_NAME = self.llm_param.LLM_MODEL_NAME
+    @property
+    def stt(self) -> STTParams:
+        return self.stt_param
 
-        if (not self.BASE_URL) and getattr(
-            getattr(self, "llm_param", None), "BASE_URL", ""
-        ):
-            self.BASE_URL = self.llm_param.BASE_URL
+    @property
+    def llm(self) -> LLMParams:
+        return self.llm_param
 
-        if (not self.LLM_SYSTEM_INSTRUCTION) and getattr(
-            getattr(self, "llm_param", None), "SYSTEM_INSTRUCTION", ""
-        ):
-            self.LLM_SYSTEM_INSTRUCTION = self.llm_param.SYSTEM_INSTRUCTION
-
-        return self
-
-    @field_validator("WHISPER_MODEL_PATH", "TTS_CHECKPOINT_PATH")
-    @classmethod
-    def _resolve_paths_from_server_root(cls, v: str) -> str:
-        if not v:
-            return v
-
-        p = Path(v)
-        if p.is_absolute():
-            return str(p)
-
-        server_root = Path(__file__).resolve().parents[2]
-        return str((server_root / p).resolve())
+    @property
+    def tts(self) -> TTSParams:
+        return self.tts_param if self.tts_param is not None else TTSParams()
 
     DEVICE: str = Field(
         default="cuda",
@@ -200,4 +222,4 @@ class Settings(BaseSettings):
     )
 
 
-settings = Settings()
+settings: Settings = Settings()
