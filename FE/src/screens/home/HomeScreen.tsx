@@ -33,14 +33,14 @@ export function HomeScreen({
   onProfileRegister,
 }: HomeScreenProps) {
 
-  const { nickname: storedNickname } = useAuthStore();
+  const { nickname: storedNickname, accessToken } = useAuthStore();
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
 
   // 등록 상태 관리
-  const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState } = useRegistrationStore();
+  const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState, syncDeviceRegisteredFromServer } = useRegistrationStore();
   const [dailyReport, setDailyReport] = useState<string | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
 
@@ -50,7 +50,10 @@ export function HomeScreen({
   useFocusEffect(
     useCallback(() => {
       initializeRegistrationState();
-    }, [initializeRegistrationState])
+      if (accessToken) {
+        syncDeviceRegisteredFromServer(accessToken);
+      }
+    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, accessToken])
   );
 
   const styles = createResponsiveStyles(

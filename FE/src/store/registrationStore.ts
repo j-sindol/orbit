@@ -1,5 +1,6 @@
 import { ASYNC_STORAGE_KEYS } from "@/constants/keys";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { usersApi } from "@/services";
 import { create } from "zustand";
 
 interface RegistrationState {
@@ -12,6 +13,7 @@ interface RegistrationState {
     setDeviceInfo: (info: DeviceStatus|null) => void;
     setChildProfile: (profile: ChildProfile|null) => void;
     initializeRegistrationState: () => Promise<void>;
+    syncDeviceRegisteredFromServer: (accessToken: string) => Promise<void>;
     resetRegistrationState: () => Promise<void>;
 }
 
@@ -69,6 +71,16 @@ export const useRegistrationStore = create<RegistrationState>((set) => ({
             console.error('Failed to load registration state:', error);
           }
         },
+    syncDeviceRegisteredFromServer: async (accessToken: string) => {
+        try {
+            const profile = await usersApi.getMe(accessToken);
+            const hasDevice = profile.device_id != null;
+            set({ deviceRegistered: hasDevice });
+            await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, hasDevice ? 'true' : 'false');
+        } catch (error) {
+            console.warn('Failed to sync device registration state:', error);
+        }
+    },
     resetRegistrationState: async () => {
         try {
             await Promise.all([
