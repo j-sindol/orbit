@@ -35,6 +35,8 @@ export function DeviceRegistrationScreen() {
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
   const [serialNumber, setSerialNumber] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { accessToken, refreshTokens } = useAuthStore();
 
   const styles = createResponsiveStyles(
@@ -103,6 +105,10 @@ export function DeviceRegistrationScreen() {
         textPrimary,
         { paddingVertical: scale(10) },
       ],
+      errorText: [
+        fontSize(fontScale(SIZES.fontSize.small)),
+        { color: COLORS.error, marginTop: scale(8) },
+      ],
       buttonContainer: [
         {
           marginTop: verticalScale(SIZES.spacing.md),
@@ -114,12 +120,18 @@ export function DeviceRegistrationScreen() {
   const handleRegister = async () => {
     const trimmedSerial = serialNumber.trim();
     if (!trimmedSerial) {
+      setErrorMessage('시리얼 넘버를 입력해주세요.');
       console.log('시리얼 넘버를 입력해주세요');
       return;
     }
 
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+
     let token = accessToken;
     if (!token) {
+      setIsSubmitting(false);
+      setErrorMessage('로그인이 필요합니다.');
       const refreshed = await refreshTokens();
       if (refreshed) {
         token = useAuthStore.getState().accessToken;
@@ -132,6 +144,7 @@ export function DeviceRegistrationScreen() {
     }
 
     try {
+      setErrorMessage('');
       await usersApi.linkDevice(token, trimmedSerial);
       useRegistrationStore.getState().setDeviceRegistered(true);
 
@@ -150,16 +163,18 @@ export function DeviceRegistrationScreen() {
           ? (err.data as { detail?: string }).detail
           : null;
 
-      console.log('linkDevice error status:', err?.status, 'detail:', detail, 'data:', err?.data);
 
       if (err?.status === 400 && detail === 'INVALID_SERIAL') {
-        console.log('유효하지 않은 시리얼 번호입니다');
+        setErrorMessage('시리얼 넘버가 올바르지 않습니다.');
         return;
       }
       if (err?.status === 404 && detail === 'DEVICE_NOT_FOUND') {
-        console.log('기기를 찾을 수 없습니다');
+        setErrorMessage('해당 기기를 찾을 수 없습니다.');
         return;
       }
+      setErrorMessage('기기 등록에 실패했습니다. 다시 시도해주세요.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -196,7 +211,10 @@ export function DeviceRegistrationScreen() {
                   placeholder="시리얼 넘버를 입력해주세요"
                   placeholderTextColor={PLACEHOLDER_GRAY}
                   value={serialNumber}
-                  onChangeText={setSerialNumber}
+                  onChangeText={(value) => {
+                    setSerialNumber(value);
+                    if (errorMessage) setErrorMessage('');
+                  }}
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
@@ -208,9 +226,16 @@ export function DeviceRegistrationScreen() {
               <Button
                 title="기기 등록"
                 onPress={handleRegister}
-                variant="primary"
+                variant="primary"                
+                disabled={isSubmitting}
+                style={isSubmitting ? { backgroundColor: COLORS.secondary } : undefined}
               />
             </View>
+              {!!errorMessage && (
+                <Text style={styles.errorText} fontWeight="regular">
+                  {errorMessage}
+                </Text>
+              )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

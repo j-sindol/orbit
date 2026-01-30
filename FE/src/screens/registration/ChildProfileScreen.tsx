@@ -233,7 +233,7 @@ export function ChildProfileScreen() {
           {/* 헤더 */}
           <View style={styles.headerContainer}>
             <View style={styles.header}>
-              <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+              <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('MainTabs' as never)}>
                 <Ionicons name="chevron-back" size={24} color="#000" />
               </TouchableOpacity>
               <Text style={styles.title} fontWeight="bold">아이 프로필</Text>
