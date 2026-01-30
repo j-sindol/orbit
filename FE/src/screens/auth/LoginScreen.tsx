@@ -1,4 +1,4 @@
-// src/screens/auth/LoginScreen.tsx
+﻿// src/screens/auth/LoginScreen.tsx
 import { Text } from '@/components/common';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
@@ -60,12 +60,7 @@ export function LoginScreen() {
       await login(data.email, data.password);
       navigation.navigate('MainTabs', undefined);
     } catch (error) {
-      const detail =
-        typeof error === 'object' &&
-        error !== null &&
-        'data' in error &&
-        (error as { data?: { detail?: string } }).data?.detail;
-      setApiError(detail || '로그인에 실패했습니다. 이메일/비밀번호를 확인해주세요.');
+      setApiError('로그인에 실패했습니다. 이메일/비밀번호를 확인해주세요.');
     } finally {
       setIsSubmitting(false);
     }
@@ -143,6 +138,10 @@ export function LoginScreen() {
           fontSize: fontScale(12),
           color: ERROR_RED,
           marginTop: scale(4),
+        },
+        apiErrorContainer: {
+          minHeight: scale(20),
+          marginTop: scale(8),
         },
         loginButton: {
           backgroundColor: PRIMARY_BLUE,
@@ -270,6 +269,11 @@ export function LoginScreen() {
               {errors.password?.message && <Text style={styles.errorText} fontWeight="regular">{errors.password.message}</Text>}
             </View>
 
+            <View style={styles.apiErrorContainer}>
+              {apiError ? (
+                <Text style={styles.errorText} fontWeight="regular">{apiError}</Text>
+              ) : null}
+            </View>
             {/* 로그인 버튼 */}
             <TouchableOpacity
               style={[styles.loginButton, isSubmitting && styles.loginButtonDisabled]}
@@ -278,7 +282,6 @@ export function LoginScreen() {
             >
               <Text style={styles.loginButtonText} fontWeight="medium">로그인</Text>
             </TouchableOpacity>
-            {apiError && <Text style={styles.errorText} fontWeight="regular">{apiError}</Text>}
 
             {/* 개발용: 메인 화면으로 바로 이동 버튼 */}
             {__DEV__ && (
@@ -300,3 +303,5 @@ export function LoginScreen() {
     </View>
   );
 }
+
+

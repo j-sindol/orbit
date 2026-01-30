@@ -118,6 +118,8 @@ Desktop.ini
 *~
 
 ############################
-# Run tool
+# Run tool for Develop
 ############################
 run.bat
+cert.pem
+key.pem

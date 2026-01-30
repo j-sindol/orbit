@@ -102,29 +102,65 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
   login: async (email, password) => {
-    const result = await authApi.login({ email, password });
-    const issuedAt = Date.now();
-    await Promise.all([
-      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN, result.access_token),
-      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN, result.refresh_token),
-      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE, result.token_type),
-      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.EXPIRES_IN, String(result.expires_in)),
-      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT, String(issuedAt)),
-    ]);
-    set({
-      accessToken: result.access_token,
-      refreshToken: result.refresh_token,
-      tokenType: result.token_type,
-      expiresIn: result.expires_in,
-      tokenIssuedAt: issuedAt,
-      isAuthenticated: true,
-    });
     try {
-      const profile = await usersApi.getMe(result.access_token);
-      await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.NICKNAME, profile.nickname);
-      set({ nickname: profile.nickname });
+      const result = await authApi.login({ email, password });
+      const hasValidTokens =
+        typeof result?.access_token === 'string' &&
+        result.access_token.length > 0 &&
+        typeof result?.refresh_token === 'string' &&
+        result.refresh_token.length > 0 &&
+        typeof result?.token_type === 'string' &&
+        result.token_type.length > 0 &&
+        typeof result?.expires_in === 'number' &&
+        Number.isFinite(result.expires_in) &&
+        result.expires_in > 0;
+
+      if (!hasValidTokens) {
+        throw new Error('INVALID_AUTH_RESPONSE');
+      }
+
+      const issuedAt = Date.now();
+      await Promise.all([
+        AsyncStorage.setItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN, result.access_token),
+        AsyncStorage.setItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN, result.refresh_token),
+        AsyncStorage.setItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE, result.token_type),
+        AsyncStorage.setItem(ASYNC_STORAGE_KEYS.EXPIRES_IN, String(result.expires_in)),
+        AsyncStorage.setItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT, String(issuedAt)),
+      ]);
+      set({
+        accessToken: result.access_token,
+        refreshToken: result.refresh_token,
+        tokenType: result.token_type,
+        expiresIn: result.expires_in,
+        tokenIssuedAt: issuedAt,
+        isAuthenticated: true,
+      });
+      try {
+        const profile = await usersApi.getMe(result.access_token);
+        await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.NICKNAME, profile.nickname);
+        set({ nickname: profile.nickname });
+      } catch (error) {
+        console.warn('Failed to load profile after login:', error);
+      }
     } catch (error) {
-      console.warn('Failed to load profile after login:', error);
+      await Promise.all([
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.EXPIRES_IN),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.NICKNAME),
+      ]);
+      set({
+        accessToken: null,
+        refreshToken: null,
+        tokenType: null,
+        expiresIn: null,
+        nickname: null,
+        tokenIssuedAt: null,
+        isAuthenticated: false,
+      });
+      throw error;
     }
   },
   register: async (payload) => {
