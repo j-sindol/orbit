@@ -1,14 +1,29 @@
+from contextlib import asynccontextmanager
+
 from app.api.router import api_router
+from app.core.exception_handlers import (
+    app_error_handler,
+    unhandled_error_handler,
+)
 from app.core.exceptions import AppError
-from app.core.exception_handlers import app_error_handler, unhandled_error_handler
+from app.infra.mqtt.connection import start_mqtt, stop_mqtt
 from fastapi import FastAPI
 
 
+# 서버 시작/종료 시 실행될 MQTT 로직
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print("서버 시작 - MQTT Broker 연결중")
+    start_mqtt()
+
+    yield  # 대기
+
+    print("서버 종료 - MQTT 연결 종료")
+    stop_mqtt()
+
+
 def create_app() -> FastAPI:
-    app = FastAPI(
-        title="BE API",
-        version="0.1.0",
-    )
+    app = FastAPI(title="BE API", version="0.1.0", lifespan=lifespan)
 
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(Exception, unhandled_error_handler)
