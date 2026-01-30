@@ -60,6 +60,7 @@ services:
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
       TZ: ${TZ:-Asia/Seoul}
+      PYTHONUNBUFFERED: 1
     depends_on:
       db:
         condition: service_healthy

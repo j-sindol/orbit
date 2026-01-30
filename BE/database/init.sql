@@ -222,3 +222,6 @@ BEFORE UPDATE ON images FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
 CREATE TRIGGER update_children_modtime
 BEFORE UPDATE ON children FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+
+-- 시연용 기기 데이터
+INSERT INTO devices (serial_no, model_name, firmware_version) VALUES ('A304-DEV-0001', 'OrbitCare-V1', 'v1.0');
