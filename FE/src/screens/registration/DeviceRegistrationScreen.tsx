@@ -3,8 +3,9 @@ import { COLORS, SIZES } from '@/constants';
 import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
-import type { DeviceStatus } from '@/store/registrationStore';
+import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
+import { usersApi } from '@/services';
 import {
   bgBackground,
   createResponsiveStyles,
@@ -34,6 +35,7 @@ export function DeviceRegistrationScreen() {
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
   const [serialNumber, setSerialNumber] = useState('');
+  const { accessToken, refreshTokens } = useAuthStore();
 
   const styles = createResponsiveStyles(
     {
@@ -109,32 +111,56 @@ export function DeviceRegistrationScreen() {
     },
     { scale, verticalScale, fontScale }
   );
-
   const handleRegister = async () => {
-    if (!serialNumber.trim()) {
+    const trimmedSerial = serialNumber.trim();
+    if (!trimmedSerial) {
       console.log('시리얼 넘버를 입력해주세요');
       return;
     }
-  
-    console.log('기기 등록:', serialNumber);
-    useRegistrationStore.getState().setDeviceRegistered(true);
-    const deviceStatus: DeviceStatus = {
-      batteryPercent: 100,
-      isOnline: true,
-      isOperating: true,
-    };
-    useRegistrationStore.getState().setDeviceInfo(deviceStatus);
-    
-  
-    // 기기 등록 상태를 AsyncStorage에 저장
-    try {
-      await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, 'true');
-      await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_INFO, JSON.stringify(deviceStatus));
-    } catch (error) {
-      console.error('기기 등록 상태 저장 실패:', error);
+
+    let token = accessToken;
+    if (!token) {
+      const refreshed = await refreshTokens();
+      if (refreshed) {
+        token = useAuthStore.getState().accessToken;
+      }
     }
-  
-    navigation.navigate('ChildProfile');
+
+    if (!token) {
+      console.log('로그인이 필요합니다');
+      return;
+    }
+
+    try {
+      await usersApi.linkDevice(token, trimmedSerial);
+      useRegistrationStore.getState().setDeviceRegistered(true);
+
+    // 기기 등록 상태를 AsyncStorage에 저장
+      try {
+        await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, 'true');
+      } catch (error) {
+      console.error('기기 등록 상태 저장 실패:', error);
+      }
+
+      navigation.navigate('ChildProfile');
+    } catch (error) {
+      const err = error as { status?: number; data?: unknown };
+      const detail =
+        err?.data && typeof err.data === 'object' && 'detail' in err.data
+          ? (err.data as { detail?: string }).detail
+          : null;
+
+      console.log('linkDevice error status:', err?.status, 'detail:', detail, 'data:', err?.data);
+
+      if (err?.status === 400 && detail === 'INVALID_SERIAL') {
+        console.log('유효하지 않은 시리얼 번호입니다');
+        return;
+      }
+      if (err?.status === 404 && detail === 'DEVICE_NOT_FOUND') {
+        console.log('기기를 찾을 수 없습니다');
+        return;
+      }
+    }
   };
 
   return (

@@ -9,11 +9,26 @@ export interface UserMeResponse {
   device_id?: number | null;
 }
 
+export interface DeviceLinkResponse {
+  device_id: number;
+  serial_no: string;
+}
+
 export async function getMe(accessToken: string): Promise<UserMeResponse> {
   return apiRequest<UserMeResponse>('/api/v1/app/users/me', {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
+  });
+}
+
+export async function linkDevice(accessToken: string, serialNo: string): Promise<DeviceLinkResponse> {
+  return apiRequest<DeviceLinkResponse>('/api/v1/app/users/device', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ serial_no: serialNo }),
   });
 }
