@@ -538,7 +538,10 @@ export function ChildProfileScreen() {
                 {errorMessage}
               </Text>
             )}
+            </>
+            )}
           </View>
+          
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
