@@ -2,6 +2,7 @@ import { Text } from '@/components/common';
 import { COLORS, ROUTES, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import { resetToLogin } from '@/navigation';
+import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import {
   bgBackground,
@@ -220,6 +221,9 @@ export function SettingsScreen() {
     closeModal();
 
     try {
+      if (action === 'logout') {
+        await useAuthStore.getState().logout();
+      }
       if (action === 'withdrawal') {
         await useRegistrationStore.getState().resetRegistrationState();
       }

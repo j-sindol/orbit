@@ -26,7 +26,7 @@ interface AuthState {
   logout: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,
   refreshToken: null,
   tokenType: null,
@@ -272,14 +272,17 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
   logout: async () => {
-    await Promise.all([
-      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN),
-      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN),
-      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE),
-      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.EXPIRES_IN),
-      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT),
-      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.NICKNAME),
-    ]);
+    const stateRefreshToken = get().refreshToken;
+    const storedRefreshToken =
+      stateRefreshToken ?? (await AsyncStorage.getItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN));
+    if (storedRefreshToken) {
+      try {
+        await authApi.logout({ refresh_token: storedRefreshToken });
+      } catch (error) {
+        console.warn('Failed to logout on server:', error);
+      }
+    }
+    await useRegistrationStore.getState().resetRegistrationState();
     set({
       accessToken: null,
       refreshToken: null,

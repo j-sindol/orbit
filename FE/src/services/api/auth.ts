@@ -24,6 +24,10 @@ export interface RefreshRequest {
   refresh_token: string;
 }
 
+export interface LogoutRequest {
+  refresh_token: string;
+}
+
 export async function login(payload: LoginRequest): Promise<TokenResponse> {
   return apiRequest<TokenResponse>('/api/v1/app/auth/login', {
     method: 'POST',
@@ -40,6 +44,13 @@ export async function register(payload: RegisterRequest): Promise<TokenResponse>
 
 export async function refresh(payload: RefreshRequest): Promise<TokenResponse> {
   return apiRequest<TokenResponse>('/api/v1/app/auth/refresh', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function logout(payload: LogoutRequest): Promise<{ ok: boolean }> {
+  return apiRequest<{ ok: boolean }>('/api/v1/app/auth/logout', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
