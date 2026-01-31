@@ -1,28 +1,16 @@
 # app/domains/users/service.py
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domains.users.model import User
+from app.core.exceptions import NotFoundError, ValidationError
 from app.domains.devices.model import Device
+from app.domains.users.model import User
 
 
-class InvalidSerial(Exception):
-    pass
-
-
-class DeviceNotFound(Exception):
-    pass
-
-
-class UserNotFound(Exception):
-    pass
-
-
-async def delete_user(db: AsyncSession, *, user_id: int) -> None:
-    async with db.begin():
-        result = await db.execute(delete(User).where(User.id == user_id))
-        if result.rowcount == 0:
-            raise UserNotFound()
+async def delete_user(db: AsyncSession, *, user: User) -> None:
+    if user is None:
+        raise NotFoundError("User not found")
+    await db.delete(user)
 
 
 async def link_device(
@@ -38,19 +26,19 @@ async def link_device(
     """
     sn = (serial_no or "").strip()
     if not sn:
-        raise InvalidSerial()
+        raise ValidationError("INVALID_SERIAL")
 
-    # 1) device 조회
+    # device 조회
     result = await db.execute(select(Device).where(Device.serial_no == sn))
     device = result.scalar_one_or_none()
     if device is None:
-        raise DeviceNotFound()
+        raise NotFoundError("DEVICE_NOT_FOUND")
 
-    # 2) user 조회
+    # user 조회
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     if user is None:
-        raise UserNotFound()
+        raise NotFoundError("User not found")
 
     # 3) 연동
     user.device_id = device.id
