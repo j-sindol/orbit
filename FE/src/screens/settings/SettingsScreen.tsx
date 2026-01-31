@@ -225,7 +225,7 @@ export function SettingsScreen() {
         await useAuthStore.getState().logout();
       }
       if (action === 'withdrawal') {
-        await useRegistrationStore.getState().resetRegistrationState();
+        await useAuthStore.getState().withdraw();
       }
     } catch (e) {
       console.error(action === 'logout' ? '로그아웃 처리 실패' : '회원탈퇴 처리 실패', e);

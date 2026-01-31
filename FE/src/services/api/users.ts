@@ -14,6 +14,15 @@ export interface DeviceLinkResponse {
   serial_no: string;
 }
 
+export async function deleteMe(accessToken: string): Promise<{ ok: boolean }> {
+  return apiRequest<{ ok: boolean }>('/api/v1/app/users/me', {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+}
+
 export async function getMe(accessToken: string): Promise<UserMeResponse> {
   return apiRequest<UserMeResponse>('/api/v1/app/users/me', {
     method: 'GET',

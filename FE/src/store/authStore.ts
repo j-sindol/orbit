@@ -24,6 +24,7 @@ interface AuthState {
   }) => Promise<void>;
   refreshTokens: () => Promise<boolean>;
   logout: () => Promise<void>;
+  withdraw: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -292,6 +293,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       tokenIssuedAt: null,
       isAuthenticated: false,
     });
+  },
+  withdraw: async () => {
+    let token = get().accessToken;
+    if (!token) {
+      throw new Error('ACCESS_TOKEN_NOT_AVAILABLE');
+    }
+    await usersApi.deleteMe(token);
+    await useAuthStore.getState().logout();
   },
 }));
 
