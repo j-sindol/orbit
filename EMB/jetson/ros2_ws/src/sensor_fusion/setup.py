@@ -1,6 +1,8 @@
 from setuptools import find_packages, setup
+import os
+from glob import glob
 
-package_name = 'lidar_camera_fusion'
+package_name = 'sensor_fusion'
 
 setup(
     name=package_name,
@@ -10,11 +12,13 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        (os.path.join('share', package_name, 'launch'), glob('launch/*_launch.py')),
+        (os.path.join('share', package_name, 'config'), glob('config/*.yaml')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='a304',
-    maintainer_email='a304@todo.todo',
+    maintainer_email='jyujin3388@naver.com',
     description='TODO: Package description',
     license='TODO: License declaration',
     extras_require={
@@ -24,6 +28,9 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            'fusion_node = sensor_fusion.fusion_node:main',
+            'visualizer_node = sensor_fusion.fusion_visualizer:main',
+            'mqtt_bridge_node = sensor_fusion.mqtt_bridge_node:main',
         ],
     },
 )
