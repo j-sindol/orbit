@@ -1,15 +1,16 @@
 import { Text } from '@/components/common';
-import { COLORS, SIZES } from '@/constants';
+import { COLORS, FONTS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
-    alignCenter,
-    center,
-    createResponsiveStyles,
-    flexRow,
-    fontSize,
-    justifyBetween,
-    mb,
-    py,
+  alignCenter,
+  cardShadow,
+  center,
+  createResponsiveStyles,
+  flexRow,
+  fontSize,
+  justifyBetween,
+  mb,
+  py,
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
@@ -74,38 +75,46 @@ export function TimelineSection({
           borderRadius: scale(SIZES.borderRadius.lg),
         },
       ],
-      timelineItem: [
+      timelineCard: [
         {
-          flexDirection: 'row' as const,
+          backgroundColor: '#FFFFFF',
+          borderRadius: scale(20),
+          padding: scale(SIZES.spacing.md),
           marginBottom: scale(SIZES.spacing.md),
-          alignItems: 'flex-start' as const,
+          borderWidth: 2,
+          borderColor: COLORS.accent,
         },
+        cardShadow,
       ],
-      timelineDot: [
+      timelineCardContent: [
+        flexRow,
+        alignCenter,
         {
-          width: scale(12),
-          height: scale(12),
-          borderRadius: scale(6),
-          backgroundColor: COLORS.primary,
-          marginTop: scale(6),
-          marginRight: scale(12),
+          gap: scale(12),
         },
       ],
-      timelineEventBox: [
+      timelineTextContainer: [
         {
           flex: 1,
-          backgroundColor: COLORS.accent,
-          borderRadius: scale(SIZES.borderRadius.md),
-          padding: scale(SIZES.spacing.md),
+        },
+      ],
+      timelineEventTime: [
+        fontSize(fontScale(SIZES.fontSize.normal)),
+        {
+          color: COLORS.secondary,
+          marginBottom: scale(4),
+          fontFamily: FONTS.reportHandwriting,
+          fontWeight: '600' as const,
         },
       ],
       timelineEventText: [
-        fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.text },
-      ],
-      timelineEventHour: [
-        fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.secondary, marginTop: scale(4) },
+        fontSize(fontScale(SIZES.fontSize.large)),
+        {
+          color: COLORS.text,
+          lineHeight: fontScale(SIZES.fontSize.large) * 1.4,
+          fontFamily: FONTS.reportHandwriting,
+          fontWeight: '600' as const,
+        },
       ],
     },
     { scale, verticalScale, fontScale }
@@ -127,11 +136,12 @@ export function TimelineSection({
         </View>
       ) : hasEvents ? (
         events.map((evt, index) => (
-          <View key={`${evt.hour}-${index}`} style={styles.timelineItem}>
-            <View style={styles.timelineDot} />
-            <View style={styles.timelineEventBox}>
-              <Text style={styles.timelineEventText}>{evt.text}</Text>
-              <Text style={styles.timelineEventHour}>{evt.hour}</Text>
+          <View key={`${evt.hour}-${index}`} style={styles.timelineCard}>
+            <View style={styles.timelineCardContent}>
+              <View style={styles.timelineTextContainer}>
+                <Text style={styles.timelineEventTime}>{evt.hour}</Text>
+                <Text style={styles.timelineEventText}>{evt.text}</Text>
+              </View>
             </View>
           </View>
         ))

@@ -1,80 +1,55 @@
 import { Text } from '@/components/common';
-import { COLORS, SIZES } from '@/constants';
+import { COLORS, FONTS, SIZES } from '@/constants';
+import { formatDateKey, getMockReports } from '@/data/mockReports';
 import { useResponsive } from '@/hooks/useResponsive';
 import { TimelineSection } from '@/screens/home/components/TimeLineSection';
+import { useRegistrationStore } from '@/store/registrationStore';
+import { parseReportSections } from '@/utils/reportParser';
 import {
-    bgBackground,
-    center,
-    createResponsiveStyles,
-    flex1,
-    fontSize,
-    mb,
-    px,
-    py,
+  bgBackground,
+  cardShadow,
+  center,
+  createResponsiveStyles,
+  flex1,
+  fontSize,
+  mb,
+  px,
+  py,
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import {
-    addMonths,
-    eachDayOfInterval,
-    endOfMonth,
-    format,
-    getDay,
-    startOfMonth,
-    subMonths,
+  addMonths,
+  eachDayOfInterval,
+  endOfMonth,
+  format,
+  getDay,
+  startOfMonth,
+  subMonths,
 } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import React, { useMemo, useState } from 'react';
 import {
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StatusBar,
-    TouchableOpacity,
-    View,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-function formatDateKey(date: Date): string {
-  return format(date, 'yyyy-MM-dd');
-}
 
 function formatDisplayDate(date: Date): string {
   return format(date, 'yyyy년 M월 d일', { locale: ko });
 }
 
-/** 해당 날짜 리포트/타임라인 (추후 API 연동) */
-interface ReportData {
-  report: string;
-  timelineEvents: { hour: string; text: string }[];
-}
-
-// TODO: 실제 API 연동 시 제거. 시연용 목데이터.
-function getMockReports(): Record<string, ReportData> {
-  const todayKey = formatDateKey(new Date());
-  return {
-    [todayKey]: {
-      report:
-        '오늘 철수는 오르비와 함께 시간을 보내며 즐거워했어요.\n\n특히 곰 세마리 동요를 부르면서 웃는 반응이 많았고, 동물들 얘기를 자주 꺼냈어요.\n\n놀이 중간에는 부모님이 보고싶다고도 말했답니다.\n\n전반적으로 안정적이고 즐거운 하루였어요 🙂',
-      timelineEvents: [
-        { hour: '4시', text: '철수가 조용해졌어요. 아마도 낮잠을 자나봐요.' },
-        { hour: '3시', text: '오르비가 주행모드에서 대기 모드로 전환했어요' },
-        { hour: '2시', text: '철수가 크게 웃었어요. 로봇이 다가오는게 재밌다고 했어요.' },
-        { hour: '1시', text: '철수가 로봇을 불렀어요.' },
-        { hour: '12시', text: '오르비가 철수와 함께 하루를 시작했어요!' },
-      ],
-    },
-  };
-}
-
 const MOCK_REPORTS = getMockReports();
 const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
-/** 달력 한 달 치 날짜 배열 (앞쪽 빈 칸 포함) */
 function getCalendarDays(month: Date): (Date | null)[] {
   const start = startOfMonth(month);
   const end = endOfMonth(month);
-  const dayOfWeek = getDay(start); // 0 = 일요일
+  const dayOfWeek = getDay(start);
   const days = eachDayOfInterval({ start, end });
   const padding: null[] = Array(dayOfWeek).fill(null);
   return [...padding, ...days];
@@ -85,14 +60,28 @@ export function ReportScreen() {
   const topInset =
     insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
+  const { deviceRegistered, childProfileRegistered } = useRegistrationStore();
+  const isFullyRegistered = deviceRegistered && childProfileRegistered;
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
+  const [reportSlideIndex, setReportSlideIndex] = useState(0);
 
   const selectedKey = formatDateKey(selectedDate);
   const reportData = MOCK_REPORTS[selectedKey];
   const calendarDays = useMemo(() => getCalendarDays(calendarMonth), [calendarMonth]);
+  const reportSections = useMemo(
+    () => (reportData?.report ? parseReportSections(reportData.report) : []),
+    [reportData?.report]
+  );
+
+  const goPrevSlide = () => {
+    setReportSlideIndex((i) => Math.max(0, i - 1));
+  };
+  const goNextSlide = () => {
+    setReportSlideIndex((i) => Math.min(reportSections.length - 1, i + 1));
+  };
 
   const styles = createResponsiveStyles(
     {
@@ -113,62 +102,224 @@ export function ReportScreen() {
           flexDirection: 'row' as const,
           alignItems: 'center' as const,
           justifyContent: 'space-between' as const,
-          backgroundColor: COLORS.accent,
-          borderRadius: scale(SIZES.borderRadius.lg),
+          backgroundColor: '#FFFFFF',
+          borderRadius: scale(20),
           paddingVertical: scale(SIZES.spacing.md),
           paddingHorizontal: scale(SIZES.spacing.lg),
           marginBottom: scale(SIZES.spacing.xl),
-          borderWidth: 1,
-          borderColor: COLORS.primary + '30',
+          borderWidth: 2,
+          borderColor: COLORS.accent,
         },
+        cardShadow,
       ],
       datePickerText: [
         fontSize(fontScale(SIZES.fontSize.medium)),
         { color: COLORS.text, fontWeight: '600' as const },
       ],
+      imageBlock: [
+        {
+          width: '100%',
+          aspectRatio: 16 / 9,
+          backgroundColor: COLORS.accent,
+          borderRadius: scale(SIZES.borderRadius.lg),
+          overflow: 'hidden' as const,
+          marginBottom: scale(SIZES.spacing.lg),
+          borderWidth: 2,
+          borderColor: COLORS.moreAccent,
+        },
+        cardShadow,
+      ],
+      imagePlaceholder: [
+        center,
+        {
+          position: 'absolute' as const,
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+        },
+      ],
+      imagePlaceholderText: [
+        fontSize(fontScale(SIZES.fontSize.small)),
+        { color: COLORS.secondary },
+      ],
       sectionTitle: [
         fontSize(fontScale(SIZES.fontSize.large)),
         { color: COLORS.text, marginBottom: scale(SIZES.spacing.md) },
       ],
-      reportCard: [
+      reportSliderWrapper: {
+        position: 'relative' as const,
+        marginBottom: scale(SIZES.spacing.md),
+      },
+      reportSlideArrow: {
+        position: 'absolute' as const,
+        top: 0,
+        bottom: 0,
+        justifyContent: 'center' as const,
+        paddingHorizontal: scale(SIZES.spacing.sm),
+        zIndex: 10,
+        opacity: 0.75,
+      },
+      reportSlideArrowLeft: {
+        left: 0,
+      },
+      reportSlideArrowRight: {
+        right: 0,
+      },
+      reportSlideArrowDisabled: {
+        opacity: 0.3,
+      },
+      reportSlideContainer: {
+        width: '100%' as const,
+      },
+      reportSlideCard: [
         {
-          backgroundColor: COLORS.primary,
-          borderRadius: scale(SIZES.borderRadius.lg),
-          padding: scale(SIZES.spacing.lg),
-          marginBottom: scale(SIZES.spacing.xl),
+          backgroundColor: '#FFFFFF',
+          borderRadius: scale(20),
+          padding: scale(SIZES.spacing.md),
+          paddingLeft: scale(44),
+          paddingRight: scale(44),
+          minHeight: scale(200),
+          borderWidth: 3,
+          borderColor: COLORS.moreAccent,
+          overflow: 'hidden' as const,
+        },
+        cardShadow,
+      ],
+      reportCardLines: {
+        position: 'absolute' as const,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        opacity: 0.08,
+      },
+      reportCardLine: {
+        height: verticalScale(26),
+        borderBottomWidth: 1,
+        borderBottomColor: '#9CA3AF',
+      },
+      reportCardDecorationIcon: {
+        position: 'absolute' as const,
+        top: scale(16),
+        right: scale(16),
+        opacity: 0.12,
+        zIndex: 5,
+      },
+      reportSlideHeader: {
+        alignItems: 'center' as const,
+        marginBottom: scale(SIZES.spacing.sm),
+        zIndex: 10,
+      },
+      reportSlideTitle: [
+        fontSize(fontScale(SIZES.fontSize.large)),
+        {
+          fontFamily: FONTS.reportHandwriting,
+          color: '#92400E',
+          fontWeight: 'bold' as const,
+          textAlign: 'center' as const,
+        },
+      ],
+      reportSlideUnderline: {
+        width: scale(60),
+        height: 3,
+        backgroundColor: COLORS.moreAccent,
+        borderRadius: 2,
+        marginTop: scale(6),
+      },
+      reportSlideHeaderWrap: {
+        alignItems: 'center' as const,
+        marginBottom: scale(SIZES.spacing.sm),
+        zIndex: 10,
+      },
+      reportSlideContentScroll: {
+        zIndex: 10,
+      },
+      reportSlideContentInner: {
+        paddingBottom: scale(SIZES.spacing.sm),
+      },
+      reportLineContainer: {
+        flexDirection: 'row' as const,
+        alignItems: 'flex-start' as const,
+        marginBottom: scale(6),
+      },
+      reportBullet: [
+        fontSize(fontScale(SIZES.fontSize.large)),
+        {
+          fontFamily: FONTS.reportHandwriting,
+          color: COLORS.primary,
+          marginRight: scale(6),
+          lineHeight: fontScale(SIZES.fontSize.large) * 1.4,
         },
       ],
       reportContent: [
-        fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.background, lineHeight: fontScale(22) },
+        fontSize(fontScale(SIZES.fontSize.large)),
+        {
+          fontFamily: FONTS.reportHandwriting,
+          color: '#374151',
+          lineHeight: fontScale(SIZES.fontSize.large) * 1.4,
+          flex: 1,
+        },
       ],
+      reportPagination: {
+        flexDirection: 'row' as const,
+        justifyContent: 'center' as const,
+        alignItems: 'center' as const,
+        gap: scale(8),
+        marginTop: scale(SIZES.spacing.sm),
+        zIndex: 10,
+      },
+      reportDot: {
+        width: scale(10),
+        height: scale(10),
+        borderRadius: scale(5),
+        backgroundColor: COLORS.moreAccent,
+      },
+      reportDotActive: {
+        backgroundColor: COLORS.primary,
+        width: scale(28),
+      },
       reportEmpty: [
         center,
         py(scale(SIZES.spacing.xl)),
         {
-          backgroundColor: COLORS.secondary + '15',
-          borderRadius: scale(SIZES.borderRadius.lg),
+          backgroundColor: '#FFFFFF',
+          borderRadius: scale(20),
           marginBottom: scale(SIZES.spacing.xl),
+          borderWidth: 2,
+          borderColor: COLORS.moreAccent,
+          minHeight: scale(120),
+          overflow: 'hidden' as const,
         },
+        cardShadow,
       ],
       reportEmptyText: [
         fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.secondary, textAlign: 'center' as const },
+        {
+          fontFamily: FONTS.reportHandwriting,
+          color: COLORS.secondary,
+          textAlign: 'center' as const,
+          zIndex: 10,
+        },
       ],
-      timelineSectionWrapper: [mb(scale(SIZES.spacing.lg))],
-      // 달력 모달
+      timelineSectionWrapper: [mb(scale(SIZES.spacing.md))],
       modalOverlay: [
         flex1,
         { justifyContent: 'flex-end' as const, backgroundColor: 'rgba(0,0,0,0.4)' },
       ],
       modalSheet: [
         {
-          backgroundColor: COLORS.background,
+          backgroundColor: '#FFFFFF',
           borderTopLeftRadius: scale(20),
           borderTopRightRadius: scale(20),
           paddingBottom: insets.bottom + scale(SIZES.spacing.lg),
           maxHeight: '80%',
+          borderTopWidth: 2,
+          borderLeftWidth: 2,
+          borderRightWidth: 2,
+          borderColor: COLORS.accent,
         },
+        cardShadow,
       ],
       modalHeader: [
         {
@@ -177,8 +328,8 @@ export function ReportScreen() {
           justifyContent: 'space-between' as const,
           paddingHorizontal: scale(SIZES.spacing.lg),
           paddingVertical: scale(SIZES.spacing.md),
-          borderBottomWidth: 1,
-          borderBottomColor: COLORS.secondary + '20',
+          borderBottomWidth: 2,
+          borderBottomColor: COLORS.accent + '40',
         },
       ],
       modalTitle: [
@@ -201,13 +352,13 @@ export function ReportScreen() {
       weekdayRow: [
         {
           flexDirection: 'row' as const,
-          paddingHorizontal: scale(SIZES.spacing.sm),
-          marginBottom: scale(4),
+          paddingHorizontal: scale(SIZES.spacing.lg),
+          marginBottom: scale(6),
         },
       ],
       weekdayCell: [
         center,
-        { flex: 1, paddingVertical: scale(4) },
+        { flex: 1, minWidth: 0, paddingVertical: scale(4) },
       ],
       weekdayLabelText: [
         fontSize(fontScale(SIZES.fontSize.small)),
@@ -215,17 +366,21 @@ export function ReportScreen() {
       ],
       calendarGrid: [
         {
+          paddingHorizontal: scale(SIZES.spacing.lg),
+        },
+      ],
+      calendarRow: [
+        {
           flexDirection: 'row' as const,
-          flexWrap: 'wrap' as const,
-          paddingHorizontal: scale(SIZES.spacing.sm),
+          marginBottom: scale(2),
         },
       ],
       calendarDayCell: [
         center,
         {
-          width: `${100 / 7}%` as const,
-          paddingVertical: scale(10),
-          paddingHorizontal: scale(4),
+          flex: 1,
+          minWidth: 0,
+          paddingVertical: scale(8),
         },
       ],
       calendarDayInner: [
@@ -234,11 +389,18 @@ export function ReportScreen() {
           width: scale(36),
           height: scale(36),
           borderRadius: scale(18),
+          backgroundColor: '#FFFFFF',
+          borderWidth: 2,
+          borderColor: COLORS.accent,
         },
+        cardShadow,
       ],
-      calendarDayInnerSelected: { backgroundColor: COLORS.primary },
+      calendarDayInnerSelected: {
+        backgroundColor: COLORS.primary,
+        borderColor: COLORS.primary,
+      },
       calendarDayInnerToday: {
-        borderWidth: 1,
+        borderWidth: 2,
         borderColor: COLORS.primary,
       },
       calendarDayText: [fontSize(fontScale(SIZES.fontSize.small)), { color: COLORS.text }],
@@ -275,7 +437,6 @@ export function ReportScreen() {
           <Text style={styles.headerTitle}>탐사 일지 모음집</Text>
         </View>
 
-        {/* 날짜 선택 토글 */}
         <TouchableOpacity
           style={styles.datePickerButton}
           onPress={() => setCalendarVisible(true)}
@@ -287,36 +448,153 @@ export function ReportScreen() {
           <Ionicons name="calendar-outline" size={scale(22)} color={COLORS.primary} />
         </TouchableOpacity>
 
-        {/* 해당 날짜의 리포트 */}
+        {isFullyRegistered && (
+          <View style={styles.imageBlock}>
+            <View style={styles.imagePlaceholder}>
+              <Ionicons name="image-outline" size={scale(36)} color={COLORS.secondary} />
+              <Text style={[styles.imagePlaceholderText, { marginTop: scale(6) }]}>
+                대표 이미지
+              </Text>
+            </View>
+          </View>
+        )}
+
         <Text style={styles.sectionTitle} fontWeight="bold">
           오늘의 탐사 일지
         </Text>
+        
         {reportData?.report ? (
-          <View style={styles.reportCard}>
-            <View style={{ flexDirection: 'row', marginBottom: scale(8) }}>
-              <Ionicons name="rocket" size={scale(18)} color={COLORS.background} />
+          reportSections.length > 0 ? (
+            <View style={styles.reportSliderWrapper}>
+              <View style={styles.reportSlideContainer}>
+                {(() => {
+                  const section = reportSections[reportSlideIndex];
+                  if (!section) return null;
+                  return (
+                    <View style={styles.reportSlideCard}>
+                      <View style={styles.reportCardLines}>
+                        {[...Array(12)].map((_, i) => (
+                          <View key={i} style={styles.reportCardLine} />
+                        ))}
+                      </View>
+                      <View style={styles.reportCardDecorationIcon}>
+                        <Ionicons name="planet-outline" size={scale(28)} color={COLORS.primary} />
+                      </View>
+                      <View style={styles.reportSlideHeaderWrap}>
+                        <View style={styles.reportSlideHeader}>
+                          <Text style={styles.reportSlideTitle}>{section.title}</Text>
+                        </View>
+                        <View style={styles.reportSlideUnderline} />
+                      </View>
+                      <View style={styles.reportSlideContentScroll}>
+                        <View style={styles.reportSlideContentInner}>
+                          {section.content
+                            .trim()
+                            .split(/\n/)
+                            .filter(Boolean)
+                            .map((line, i) => {
+                              const isBullet = line.trim().startsWith('- ');
+                              const text = isBullet ? line.trim().slice(2) : line.trim();
+                              return (
+                                <View key={i} style={styles.reportLineContainer}>
+                                  {isBullet && (
+                                    <Text style={styles.reportBullet}>•</Text>
+                                  )}
+                                  <Text style={styles.reportContent}>{text}</Text>
+                                </View>
+                              );
+                            })}
+                        </View>
+                      </View>
+                      <View style={styles.reportPagination}>
+                        {reportSections.map((_, idx) => (
+                          <TouchableOpacity
+                            key={idx}
+                            onPress={() => setReportSlideIndex(idx)}
+                            style={[
+                              styles.reportDot,
+                              idx === reportSlideIndex && styles.reportDotActive,
+                            ]}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                  );
+                })()}
+              </View>
+
+              <TouchableOpacity
+                style={[
+                  styles.reportSlideArrow,
+                  styles.reportSlideArrowLeft,
+                  reportSlideIndex === 0 && styles.reportSlideArrowDisabled,
+                ]}
+                onPress={goPrevSlide}
+                disabled={reportSlideIndex === 0}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name="chevron-back"
+                  size={scale(22)}
+                  color={reportSlideIndex === 0 ? COLORS.secondary + '99' : COLORS.primary + '99'}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.reportSlideArrow,
+                  styles.reportSlideArrowRight,
+                  reportSlideIndex >= reportSections.length - 1 && styles.reportSlideArrowDisabled,
+                ]}
+                onPress={goNextSlide}
+                disabled={reportSlideIndex >= reportSections.length - 1}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name="chevron-forward"
+                  size={scale(22)}
+                  color={
+                    reportSlideIndex >= reportSections.length - 1
+                      ? COLORS.secondary + '99'
+                      : COLORS.primary + '99'
+                  }
+                />
+              </TouchableOpacity>
             </View>
-            <Text style={styles.reportContent}>{reportData.report}</Text>
-          </View>
+          ) : (
+            <View style={styles.reportEmpty}>
+              <View style={styles.reportCardLines}>
+                {[...Array(6)].map((_, i) => (
+                  <View key={i} style={styles.reportCardLine} />
+                ))}
+              </View>
+              <Text style={styles.reportEmptyText}>
+                리포트 형식이 올바르지 않습니다.
+              </Text>
+            </View>
+          )
         ) : (
           <View style={styles.reportEmpty}>
+            <View style={styles.reportCardLines}>
+              {[...Array(6)].map((_, i) => (
+                <View key={i} style={styles.reportCardLine} />
+              ))}
+            </View>
             <Text style={styles.reportEmptyText}>
               해당 날짜의 리포트가 없습니다.
             </Text>
           </View>
         )}
 
-        {/* 타임라인 (홈과 동일 UI, 기준 시간 없음) */}
         <View style={styles.timelineSectionWrapper}>
           <TimelineSection
-            isFullyRegistered
+            isFullyRegistered={isFullyRegistered}
             events={reportData?.timelineEvents}
             showTimeCaption={false}
           />
         </View>
       </ScrollView>
 
-      {/* 밑에서 올라오는 달력 모달 */}
       <Modal
         visible={calendarVisible}
         transparent
@@ -365,41 +643,56 @@ export function ReportScreen() {
             </View>
 
             <View style={styles.calendarGrid}>
-              {calendarDays.map((day, index) => {
-                if (day === null) {
-                  return <View key={`empty-${index}`} style={styles.calendarDayCell} />;
+              {(() => {
+                const rows: (Date | null)[][] = [];
+                for (let i = 0; i < calendarDays.length; i += 7) {
+                  const row = calendarDays.slice(i, i + 7);
+                  rows.push(
+                    row.length < 7 ? [...row, ...Array(7 - row.length).fill(null)] : row
+                  );
                 }
-                const key = formatDateKey(day);
-                const isSelected = key === selectedKey;
-                const isToday = key === todayKey;
-                const dayOfWeek = getDay(day);
-                const isSunday = dayOfWeek === 0;
-                const isSaturday = dayOfWeek === 6;
-                return (
-                  <View key={key} style={styles.calendarDayCell}>
-                    <TouchableOpacity
-                      style={[
-                        styles.calendarDayInner,
-                        isSelected && styles.calendarDayInnerSelected,
-                        !isSelected && isToday && styles.calendarDayInnerToday,
-                      ]}
-                      onPress={() => handleSelectDate(day)}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.calendarDayText,
-                          isSelected && styles.calendarDayTextSelected,
-                          !isSelected && isSunday && styles.calendarDayTextSunday,
-                          !isSelected && isSaturday && styles.calendarDayTextSaturday,
-                        ]}
-                      >
-                        {format(day, 'd')}
-                      </Text>
-                    </TouchableOpacity>
+                return rows.map((row, rowIndex) => (
+                  <View key={`row-${rowIndex}`} style={styles.calendarRow}>
+                    {row.map((day, colIndex) => {
+                      if (day === null) {
+                        return (
+                          <View key={`empty-${rowIndex}-${colIndex}`} style={styles.calendarDayCell} />
+                        );
+                      }
+                      const key = formatDateKey(day);
+                      const isSelected = key === selectedKey;
+                      const isToday = key === todayKey;
+                      const dayOfWeek = getDay(day);
+                      const isSunday = dayOfWeek === 0;
+                      const isSaturday = dayOfWeek === 6;
+                      return (
+                        <View key={key} style={styles.calendarDayCell}>
+                          <TouchableOpacity
+                            style={[
+                              styles.calendarDayInner,
+                              isSelected && styles.calendarDayInnerSelected,
+                              !isSelected && isToday && styles.calendarDayInnerToday,
+                            ]}
+                            onPress={() => handleSelectDate(day)}
+                            activeOpacity={0.7}
+                          >
+                            <Text
+                              style={[
+                                styles.calendarDayText,
+                                isSelected && styles.calendarDayTextSelected,
+                                !isSelected && isSunday && styles.calendarDayTextSunday,
+                                !isSelected && isSaturday && styles.calendarDayTextSaturday,
+                              ]}
+                            >
+                              {format(day, 'd')}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    })}
                   </View>
-                );
-              })}
+                ));
+              })()}
             </View>
           </Pressable>
         </Pressable>
