@@ -37,7 +37,9 @@ export function SettingsScreen() {
 
   const [confirmModal, setConfirmModal] = useState<ConfirmType>(null);
 
-  const { deviceInfo } = useRegistrationStore();
+  const { deviceInfo, syncChildProfileFromServer } = useRegistrationStore();
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const refreshTokens = useAuthStore((s) => s.refreshTokens);
 
   const styles = createResponsiveStyles(
     {
@@ -241,7 +243,17 @@ export function SettingsScreen() {
     );
   };
 
-  const handleChildProfile = () => {
+  const handleChildProfile = async () => {
+    let token = accessToken;
+    if (!token) {
+      const ok = await refreshTokens();
+      if (ok) token = useAuthStore.getState().accessToken;
+    }
+    if (token) {
+      try {
+        await syncChildProfileFromServer(token);
+      } catch (_) {}
+    }
     navigation.navigate(ROUTES.CHILD_PROFILE as never);
   };
 

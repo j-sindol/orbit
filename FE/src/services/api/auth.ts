@@ -55,3 +55,20 @@ export async function logout(payload: LogoutRequest): Promise<{ ok: boolean }> {
     body: JSON.stringify(payload),
   });
 }
+
+export interface PasswordVerifyResponse {
+  ok: boolean;
+}
+
+export async function verifyPassword(
+  password: string,
+  accessToken: string
+): Promise<PasswordVerifyResponse> {
+  return apiRequest<PasswordVerifyResponse>('/api/v1/app/auth/password', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ password }),
+  });
+}

@@ -11,6 +11,7 @@ interface AuthState {
   expiresIn: number | null;
   nickname: string | null;
   tokenIssuedAt: number | null;
+  passwordLength: number | null;
   hasHydrated: boolean;
   isAuthenticated: boolean;
   hydrate: () => Promise<void>;
@@ -34,20 +35,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   expiresIn: null,
   nickname: null,
   tokenIssuedAt: null,
+  passwordLength: null,
   hasHydrated: false,
   isAuthenticated: false,
   hydrate: async () => {
     try {
-      const [accessToken, refreshToken, tokenType, expiresInStr, nickname, issuedAtStr] = await Promise.all([
+      const [accessToken, refreshToken, tokenType, expiresInStr, nickname, issuedAtStr, passwordLengthStr] = await Promise.all([
         AsyncStorage.getItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN),
         AsyncStorage.getItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN),
         AsyncStorage.getItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE),
         AsyncStorage.getItem(ASYNC_STORAGE_KEYS.EXPIRES_IN),
         AsyncStorage.getItem(ASYNC_STORAGE_KEYS.NICKNAME),
         AsyncStorage.getItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT),
+        AsyncStorage.getItem(ASYNC_STORAGE_KEYS.PASSWORD_LENGTH),
       ]);
       const expiresIn = expiresInStr ? Number(expiresInStr) : null;
       const tokenIssuedAt = issuedAtStr ? Number(issuedAtStr) : null;
+      const passwordLength = passwordLengthStr ? Number(passwordLengthStr) : null;
       const isExpired =
         expiresIn != null &&
         tokenIssuedAt != null &&
@@ -69,6 +73,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             tokenType: refreshed.token_type,
             expiresIn: refreshed.expires_in,
             tokenIssuedAt: newIssuedAt,
+            passwordLength,
             nickname,
             isAuthenticated: true,
             hasHydrated: true,
@@ -86,6 +91,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.EXPIRES_IN),
           AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT),
           AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.NICKNAME),
+          AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.PASSWORD_LENGTH),
         ]);
       }
       set({
@@ -95,6 +101,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         expiresIn: isExpired ? null : expiresIn,
         nickname: isExpired ? null : nickname,
         tokenIssuedAt: isExpired ? null : tokenIssuedAt,
+        passwordLength: isExpired ? null : passwordLength,
         isAuthenticated: Boolean(accessToken) && !isExpired,
         hasHydrated: true,
       });
@@ -122,12 +129,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       const issuedAt = Date.now();
+      const passwordLen = typeof password === 'string' ? password.length : 0;
       await Promise.all([
         AsyncStorage.setItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN, result.access_token),
         AsyncStorage.setItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN, result.refresh_token),
         AsyncStorage.setItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE, result.token_type),
         AsyncStorage.setItem(ASYNC_STORAGE_KEYS.EXPIRES_IN, String(result.expires_in)),
         AsyncStorage.setItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT, String(issuedAt)),
+        AsyncStorage.setItem(ASYNC_STORAGE_KEYS.PASSWORD_LENGTH, String(passwordLen)),
       ]);
       set({
         accessToken: result.access_token,
@@ -135,6 +144,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         tokenType: result.token_type,
         expiresIn: result.expires_in,
         tokenIssuedAt: issuedAt,
+        passwordLength: passwordLen > 0 ? passwordLen : null,
         isAuthenticated: true,
       });
       try {
@@ -172,35 +182,39 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         console.warn('Failed to load profile after login:', error);
       }
     } catch (error) {
-      await Promise.all([
-        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN),
-        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN),
-        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE),
-        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.EXPIRES_IN),
-        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT),
-        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.NICKNAME),
-      ]);
-      set({
-        accessToken: null,
-        refreshToken: null,
-        tokenType: null,
-        expiresIn: null,
-        nickname: null,
-        tokenIssuedAt: null,
-        isAuthenticated: false,
-      });
-      throw error;
+    await Promise.all([
+      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN),
+      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN),
+      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE),
+      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.EXPIRES_IN),
+      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT),
+      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.NICKNAME),
+      AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.PASSWORD_LENGTH),
+    ]);
+    set({
+      accessToken: null,
+      refreshToken: null,
+      tokenType: null,
+      expiresIn: null,
+      nickname: null,
+      tokenIssuedAt: null,
+      passwordLength: null,
+      isAuthenticated: false,
+    });
+    throw error;
     }
   },
   register: async (payload) => {
     const result = await authApi.register(payload);
     const issuedAt = Date.now();
+    const passwordLen = typeof payload?.password === 'string' ? payload.password.length : 0;
     await Promise.all([
       AsyncStorage.setItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN, result.access_token),
       AsyncStorage.setItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN, result.refresh_token),
       AsyncStorage.setItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE, result.token_type),
       AsyncStorage.setItem(ASYNC_STORAGE_KEYS.EXPIRES_IN, String(result.expires_in)),
       AsyncStorage.setItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT, String(issuedAt)),
+      AsyncStorage.setItem(ASYNC_STORAGE_KEYS.PASSWORD_LENGTH, String(passwordLen)),
     ]);
     set({
       accessToken: result.access_token,
@@ -208,6 +222,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       tokenType: result.token_type,
       expiresIn: result.expires_in,
       tokenIssuedAt: issuedAt,
+      passwordLength: passwordLen > 0 ? passwordLen : null,
       isAuthenticated: true,
     });
     try {
@@ -291,11 +306,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       expiresIn: null,
       nickname: null,
       tokenIssuedAt: null,
+      passwordLength: null,
       isAuthenticated: false,
     });
   },
   withdraw: async () => {
-    let token = get().accessToken;
+    const token = get().accessToken;
     if (!token) {
       throw new Error('ACCESS_TOKEN_NOT_AVAILABLE');
     }
