@@ -69,11 +69,11 @@ pipeline {
                     expression {
                         return env.BRANCH_NAME == 'master' || env.BRANCH_NAME == 'develop' || env.BRANCH_NAME == 'main'
                     }
-                    anyOf {
-                        changeset "${BE_DIR}/**"
-                        changeset "docker-compose.yml"
-                        changeset "Dockerfile"
-                    }
+                    // anyOf {
+                    //     changeset "${BE_DIR}/**"
+                    //     changeset "docker-compose.yml"
+                    //     changeset "Dockerfile"
+                    // }
                 }
             }
             steps {
