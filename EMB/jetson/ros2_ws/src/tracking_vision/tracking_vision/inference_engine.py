@@ -30,6 +30,7 @@ class YoloTracker:
             half=self.half,
             conf=kwargs.get('conf', 0.3),
             iou=kwargs.get('iou', 0.45),
+            classes=kwargs.get('classes', [0]),
             stream_buffer=True,
             imgsz=640,
             verbose=False,

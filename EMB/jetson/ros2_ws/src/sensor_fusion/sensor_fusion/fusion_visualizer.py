@@ -1,6 +1,8 @@
+#!/usr/bin/env python3
+
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
+from rclpy.qos import QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import Image, LaserScan
 from std_msgs.msg import Float32MultiArray
 from cv_bridge import CvBridge
@@ -13,12 +15,14 @@ class FusionVisualizer(Node):
         super().__init__('fusion_visualizer')
         self.bridge = CvBridge()
         
-        # 파라미터 설정
-        self.declare_parameters(namespace='', parameters=[
-            ('camera_fov', 58.0),
-            ('img_width', 640),
-            ('sync_slop', 0.2)
-        ])
+        self.declare_parameters(
+            namespace='',
+            parameters=[
+                ('camera_fov', 58.0),
+                ('img_width', 640),
+                ('sync_slop', 0.2)
+            ]
+        )
 
         self.camera_fov = self.get_parameter('camera_fov').value
         self.img_width = self.get_parameter('img_width').value
@@ -29,69 +33,80 @@ class FusionVisualizer(Node):
             depth=10
         )
         
-        # 3개의 토픽 동기화 구독
         self.image_sub = message_filters.Subscriber(
             self, 
             Image, 
-            '/camera/image_raw',
-            qos_profile=qos_profile,
+            '/camera/image_raw', 
+            qos_profile=qos_profile
         )
         self.vision_sub = message_filters.Subscriber(
             self, 
             Float32MultiArray, 
-            '/tracking/results',
-            qos_profile=qos_profile,
+            '/tracking/results', 
+            qos_profile=qos_profile
         )
         self.scan_sub = message_filters.Subscriber(
             self, 
             LaserScan, 
-            '/filtered_scan',
-            qos_profile=qos_profile,
+            '/filtered_scan', 
+            qos_profile=qos_profile
         )
 
         self.ts = message_filters.ApproximateTimeSynchronizer(
             [self.image_sub, self.vision_sub, self.scan_sub], 
             queue_size=10, 
-            slop=self.sync_slop,
+            slop=self.sync_slop, 
             allow_headerless=True
         )
-
         self.ts.registerCallback(self.visualize_callback)
-
-        self.get_logger().info(f"🎨 Visualizer Ready: FOV {self.camera_fov}, Width {self.img_width}")
+        
+        self.get_logger().info("🎨 Visualizer Node Initialized!")
+        self.get_logger().info(f"⚙️ Config: FOV={self.camera_fov}, Width={self.img_width}")
 
     def visualize_callback(self, img_msg, vision_msg, scan_msg):
-        cv_img = self.bridge.imgmsg_to_cv2(img_msg, "bgr8")
-        fov_rad = math.radians(self.camera_fov)
-
-        # 1. 라이다 포인트 투영 (초록색 점)
-        for i, dist in enumerate(scan_msg.ranges):
-            if dist == float('inf') or dist <= 0.1: continue
+        try:
+            cv_img = self.bridge.imgmsg_to_cv2(img_msg, "bgr8")
             
-            angle = scan_msg.angle_min + (i * scan_msg.angle_increment)
-            # 라이다 각도가 카메라 FOV 내에 있는지 확인
-            if abs(math.degrees(angle)) < (fov_rad / 2):
-                # 각도를 픽셀 좌표로 역산
-                # 정면이 0도, 좌측이 +, 우측이 - 기준
-                px = int((width / 2) - (angle * width / math.radians(fov_rad)))
-                # 모든 라이다 포인트를 이미지 상단(예: y=100) 라인에 투영
-                cv2.circle(cv_img, (px, 80), 2, (0, 255, 0), -1)
+            # 1. 라이다 포인트 투영 시각화
+            half_fov_rad = math.radians(self.camera_fov / 2.0)
+            for i, dist in enumerate(scan_msg.ranges):
+                if dist == float('inf') or dist <= 0.1:
+                    continue
 
-        # 2. 비전 BBox 및 매칭 예상 선 그리기
-        v_data = vision_msg.data
-        for i in range(0, len(v_data), 5):
-            x1, y1, x2, y2 = map(int, v_data[i+1:i+5])
-            cx = int((x1 + x2) / 2)
-            
-            # 객체 BBox 그리기 (파란색)
-            cv2.rectangle(cv_img, (x1, y1), (x2, y2), (255, 0, 0), 2)
-            # 중앙 수직선 (이 선 근처에 초록색 점들이 모여야 매칭 성공)
-            cv2.line(cv_img, (cx, 0), (cx, 480), (255, 255, 0), 1)
-            cv2.putText(cv_img, f"ID: {int(v_data[i])} | Dist: {dist:.2f}m", (int(x1), int(y1) - 10),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+                angle = scan_msg.angle_min + (i * scan_msg.angle_increment)
+                
+                # 카메라 화각 범위 안에 있는 포인트만 필터링
+                if abs(angle) < half_fov_rad:
+                    px = int((self.img_width / 2.0) - (angle * (self.img_width / math.radians(self.camera_fov))))
+                    
+                    if 0 <= px < self.img_width:
+                        cv2.circle(cv_img, (px, 80), 2, (0, 255, 0), -1)
 
-        cv2.imshow("Sensor Fusion Debug View", cv_img)
-        cv2.waitKey(1)
+            # 비전 트래킹 BBox 시각화
+            v_data = vision_msg.data
+            # 데이터 포맷: [ID, x1, y1, x2, y2, ID, x1, y1, x2, y2, ...]
+            for i in range(0, len(v_data), 5):
+                obj_id = int(v_data[i])
+                x1, y1, x2, y2 = map(int, v_data[i+1:i+5])
+                cx = (x1 + x2) // 2
+                
+                # 객체 박스
+                cv2.rectangle(cv_img, (x1, y1), (x2, y2), (255, 0, 0), 2)
+                # 매칭 기준점 수직선
+                cv2.line(cv_img, (cx, 0), (cx, 480), (0, 255, 255), 1)
+                # 객체 ID 텍스트
+                cv2.putText(
+                    cv_img, 
+                    f"ID: {obj_id}", 
+                    (x1, y1 - 10), 
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 2
+                )
+
+            cv2.imshow("Sensor Fusion Debug View", cv_img)
+            cv2.waitKey(1)
+
+        except Exception as e:
+            self.get_logger().error(f"⚠️ Callback Error: {e}")
 
 def main(args=None):
     rclpy.init(args=args)
@@ -99,8 +114,9 @@ def main(args=None):
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
-        pass
+        self.get_logger().info("🛑 Visualizer shutting down...")
     finally:
+        cv2.destroyAllWindows()
         node.destroy_node()
         rclpy.shutdown()
 

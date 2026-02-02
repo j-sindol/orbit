@@ -4,7 +4,7 @@ scan_filter_node:
     min_angle: -45.0
     max_angle: 45.0   
     min_dist: 0.1     # 로봇 몸체 노이즈 제거
-    max_dist: 5.0     # 원거리 데이터 한계치 설정
+    max_dist: 4.0     # 원거리 데이터 한계치 설정
 
 lidar_cluster_node:  # 노드 이름에 맞춰서 섹션 추가
   ros__parameters:

@@ -78,18 +78,21 @@ class FusionNode(Node):
         v_data = vision_msg.data
         target_msg = TargetObject()
 
-        if not v_data: # 카메라에 잡힌 객체가 없음
-            target_msg.distance = 0.0
-            target_msg.angle_deg = 0.0
-            target_msg.detected = 0.0
-            self.target_pub.publish(target_msg)
+        if not v_data or len(v_data) == 0:
+            self.publish_empty_target(target_msg)
             return
-        
-        # 2. 비전 데이터 순회 (현재는 가장 우선순위 높은 타겟 하나만 발행)
-        for i in range(0, len(v_data), 5):
-            obj_id = v_data[i]
-            cx = (v_data[i+1] + v_data[i+3]) / 2.0
+
+        try:
+            # 가장 낮은 ID를 가진 객체의 인덱스(target_idx) 찾기
+            ids = [v_data[i] for i in range(0, len(v_data), 5)]
+            min_id_index = ids.index(min(ids))
+            target_idx = min_id_index * 5  # 실제 v_data 내의 시작 인덱스
             
+            # 가장 낮은 ID 객체의 데이터 추출
+            obj_id = v_data[target_idx]
+            cx = (v_data[target_idx+1] + v_data[target_idx+3]) / 2.0
+            
+            # 비전 각도 계산
             cam_angle = FusionUtils.pixel_to_angle(
                 cx, 
                 self.img_width, 
@@ -98,43 +101,50 @@ class FusionNode(Node):
 
             best_match = None
             min_diff = float('inf')
+            final_angle = 0.0
             
+            # 2. 라이다 클러스터와 매칭 (가장 가까운 각도 찾기)
             for cluster in clusters:
-                # 라이다의 기준(뒤=0)을 카메라의 기준(앞=0)으로 변환
+                # 라이다 기준(뒤=0)을 카메라 기준(앞=0)으로 변환 및 정규화
                 raw_angle = cluster['angle']
-                
-                # 180도(pi)를 더하거나 빼서 정면으로 회전시킴
-                corrected_angle = raw_angle - math.pi
-                
-                # ROS 표준 범위인 -pi ~ pi 사이로 값 조정
-                while corrected_angle < -math.pi:
-                    corrected_angle += 2 * math.pi
-                while corrected_angle > math.pi:
-                    corrected_angle -= 2 * math.pi
-
-                self.get_logger().info(f"비전: {math.degrees(cam_angle):.1f}도, 보정라이다: {math.degrees(corrected_angle):.1f}도")
+                corrected_angle = self.normalize_angle(raw_angle - math.pi)
 
                 diff = abs(cam_angle - corrected_angle)
                 
                 if diff < self.match_threshold and diff < min_diff:
                     min_diff = diff
                     best_match = cluster
+                    final_angle = corrected_angle
             
+            # 3. 결과 발행
             if best_match:
                 target_msg.distance = float(best_match['dist'])
-                target_msg.angle_deg = best_match['angle'] # radian
+                target_msg.angle_deg = -final_angle
                 target_msg.detected = 1.0
+                self.get_logger().info(f"🎯 ID {int(obj_id)} 매칭 성공: {target_msg.distance:.2f}m")
             else:
                 target_msg.distance = 0.0
                 target_msg.angle_deg = cam_angle
                 target_msg.detected = 0.0
+                self.get_logger().warn(f"⚠️ ID {int(obj_id)} 매칭 실패: 차이 {math.degrees(min_diff):.1f}도")
 
-                self.get_logger().warn(f"ID {obj_id} 매칭 실패: 최소 각도 차이 {math.degrees(min_diff):.2f}도")
-            
-            # 결과 발행
             self.target_pub.publish(target_msg)
+        
+        except (ValueError, IndexError) as e:
+            self.get_logger().warn(f"ID 처리 중 예외 발생 (객체 일시 소실 등): {e}")
+            self.publish_empty_target(target_msg)
+            return
 
-            break 
+    def normalize_angle(self, angle):
+        while angle < -math.pi: angle += 2 * math.pi
+        while angle > math.pi: angle -= 2 * math.pi
+        return angle
+
+    def publish_empty_target(self, target_msg):
+        target_msg.distance = 0.0
+        target_msg.angle_deg = 0.0
+        target_msg.detected = 0.0
+        self.target_pub.publish(target_msg)
 
 def main():
     rclpy.init()

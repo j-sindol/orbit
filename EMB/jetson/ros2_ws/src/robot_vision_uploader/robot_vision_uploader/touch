@@ -1,0 +1,49 @@
+import rclpy
+from rclpy.node import Node
+from sensor_msgs.msg import Image
+from std_msgs.msg import String
+from cv_bridge import CvBridge
+import cv2
+import os
+from datetime import datetime
+
+class CaptureNode(Node):
+    def __init__(self):
+        super().__init__('capture_node')
+        self.bridge = CvBridge()
+        
+        # 1. 카메라 영상 구독 (usb_cam 등 사용 중인 토픽명으로 수정)
+        self.image_sub = self.create_subscription(Image, '/camera/image_raw', self.image_callback, 10)
+        
+        # 2. 트레킹 노드로부터의 '촬영 신호' 구독
+        self.trigger_sub = self.create_subscription(String, '/capture_trigger', self.trigger_callback, 10)
+        
+        # 3. S3 노드로 넘겨줄 '업로드 요청' 발행
+        self.upload_pub = self.create_publisher(String, '/upload_request', 10)
+        
+        self.latest_frame = None
+
+    def image_callback(self, msg):
+        self.latest_frame = self.bridge.imgmsg_to_cv2(msg, "bgr8")
+
+    def trigger_callback(self, msg):
+        if self.latest_frame is not None:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            file_name = f"child_{timestamp}.jpg"
+            file_path = f"/tmp/{file_name}"
+            
+            # 이미지 저장
+            cv2.imwrite(file_path, self.latest_frame)
+            self.get_logger().info(f"📸 Image captured: {file_path}")
+            
+            # S3 노드에 파일 경로 전달
+            pub_msg = String()
+            pub_msg.data = file_path
+            self.upload_pub.publish(pub_msg)
+
+def main():
+    rclpy.init()
+    node = CaptureNode()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()

@@ -17,7 +17,8 @@ def generate_launch_description():
 
     return LaunchDescription([
         # === [1. VISION SYSTEM] ===
-        # 시각화 노드는 제외하고 추적에 필요한 핵심 노드만 실행합니다.
+        # 시각화 노드는 제외하고 추적에 필요한 핵심 노드
+        
         Node(
             package='tracking_vision',
             executable='camera_node',
@@ -36,7 +37,8 @@ def generate_launch_description():
         ),
 
         # === [2. LiDAR SYSTEM] ===
-        # 드라이버, TF 보정, 필터링, 클러스터링을 순차적으로 배치합니다.
+        # 드라이버, TF 보정, 필터링, 클러스터링을 순차적으로 배치
+
         LifecycleNode(
             package='ydlidar_ros2_driver',
             executable='ydlidar_ros2_driver_node',
@@ -69,7 +71,8 @@ def generate_launch_description():
         ),
 
         # === [3. SENSOR FUSION & OUTPUT] ===
-        # 최종 결과 확인을 위한 시각화와 외부 전송용 MQTT 브릿지만 남깁니다.
+        # 최종 결과 확인을 위한 시각화와 외부 전송용 MQTT 브릿지
+
         Node(
             package='sensor_fusion',
             executable='fusion_node',
@@ -92,5 +95,6 @@ def generate_launch_description():
             name='mqtt_bridge',
             output='screen',
             emulate_tty=True
-        )
+        ),
+
     ])

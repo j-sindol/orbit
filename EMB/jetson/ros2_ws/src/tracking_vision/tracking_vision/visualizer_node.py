@@ -55,8 +55,12 @@ class VisualizerNode(Node):
                     x1, y1 = int(bbox[0]), int(bbox[1])
                     x2, y2 = int(bbox[2]), int(bbox[3])
 
+                    box_w = x2 - x1
+                    box_h = y2 - y1
+
                     cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
-                    cv2.putText(frame, f"ID: {obj_id}", (x1, y1 - 10),
+                    info_text = f"ID: {obj_id} | W:{box_w} H:{box_h}"
+                    cv2.putText(frame, info_text, (x1, y1 - 10),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
 
             # 3. [속도 최적화] 화면에 띄울 때만 크기를 줄여서 출력 (X11 부하 감소)

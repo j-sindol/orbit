@@ -14,9 +14,17 @@ def generate_launch_description():
     return LaunchDescription([
         Node(
             package='voice_bridge',
-            executable='run_bridge',
-            name='voice_bridge_node',
+            executable='wake_word',
+            name='wake_word_node',
             parameters=[config],
             output='screen'
-        )
+        ),
+        
+        Node(
+            package='voice_bridge',
+            executable='recorder',
+            name='recorder_node',
+            parameters=[config],
+            output='screen'
+        ),
     ])

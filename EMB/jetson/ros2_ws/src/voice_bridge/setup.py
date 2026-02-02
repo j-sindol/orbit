@@ -28,7 +28,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'run_bridge = voice_bridge.recorder_node:main',
+            'wake_word = voice_bridge.wake_word_node:main',
+            'recorder = voice_bridge.recorder_node:main',
         ],
     },
 )
