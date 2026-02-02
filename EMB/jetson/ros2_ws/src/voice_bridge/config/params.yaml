@@ -1,0 +1,7 @@
+voice_bridge_node:
+  ros__parameters:
+    device_id: 0         # 목록에서 확인된 ID 0번
+    sample_rate: 48000    # USB 웹캠 표준 샘플 레이트
+    channels: 1           # 웹캠 마이크는 보통 1채널(모노)
+    duration: 5           #
+    save_path: "/home/a304/ujin/S14P11A304/EMB/jetson/ros2_ws/src/voice_bridge/sound_file"

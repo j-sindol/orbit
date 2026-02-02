@@ -18,17 +18,21 @@ class YoloTracker:
             logging.error(f"Failed to load model: {e}")
             raise
 
-    def process_frame(self, frame: np.ndarray) -> list:
+    def process_frame(self, frame: np.ndarray, **kwargs) -> list:
         """
         입력 프레임에 대해 추론 및 트래킹을 수행하고 정제된 결과를 반환
         """
         results = self.model.track(
             source=frame,
             persist=True,
-            tracker=self.tracker_type,
+            tracker=kwargs.get('tracker', self.tracker_type), # 경로가 들어오면 우선 사용
             device=self.device,
             half=self.half,
-            verbose=False
+            conf=kwargs.get('conf', 0.3),
+            iou=kwargs.get('iou', 0.45),
+            stream_buffer=True,
+            imgsz=640,
+            verbose=False,
         )
         return self._parse_results(results[0])
 

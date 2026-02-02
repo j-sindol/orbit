@@ -42,8 +42,15 @@ class TrackingNode(Node):
         # 파라미터로 받은 상대 경로를 절대 경로로 변환
         # (기본값이 'models/yolov8n.engine'일 때 share/tracking_vision/models/yolov8n.engine이 됨)
         self.declare_parameter('model_path', 'models/yolov8n.engine')
-        relative_path = self.get_parameter('model_path').get_parameter_value().string_value
-        full_model_path = os.path.join(package_share_dir, relative_path)
+        self.declare_parameter('conf_threshold', 0.3)
+        self.declare_parameter('iou_threshold', 0.45)
+        self.declare_parameter('track_high_thresh', 0.3)
+        self.declare_parameter('track_buffer', 60)
+        self.declare_parameter('match_thresh', 0.7)
+
+        package_share_dir = get_package_share_directory('tracking_vision')
+        model_rel_path = self.get_parameter('model_path').value
+        full_model_path = os.path.join(package_share_dir, model_rel_path)
         
         # 엔진 로드
         self.get_logger().info(f"Loading model from: {full_model_path}")
@@ -57,14 +64,22 @@ class TrackingNode(Node):
     def image_callback(self, msg):
         
         # self.get_logger().info("🔵 [DEBUG] Image received! Start inference...")
-    
+        tracking_results = []
+        package_share_dir = get_package_share_directory('tracking_vision')
+        custom_tracker_path = os.path.join(package_share_dir, 'config', 'custom_botsort.yaml')
+
         try:
             # ROS2 메시지를 OpenCV 포맷으로 변환
             # self.get_logger().info("⏳ [AI] Starting Inference...")
             
             frame = self.bridge.imgmsg_to_cv2(msg, "bgr8")
             # AI 엔진 실행
-            tracking_results = self.tracker.process_frame(frame)
+            tracking_results = self.tracker.process_frame(
+                frame,
+                tracker=custom_tracker_path, # 이 경로를 전달!
+                conf=self.get_parameter('conf_threshold').value,
+                iou=self.get_parameter('iou_threshold').value,
+            )
 
             # 전송할 데이터 포장 (Float32MultiArray)
             data_to_send = []
@@ -84,8 +99,9 @@ class TrackingNode(Node):
             self.get_logger().error(f"❌ [ERROR] Callback failed: {e}")
         
         # 결과 로깅
-        for item in tracking_results:
-            self.get_logger().info(f"ID: {item['id']} | Box: {item['bbox']}")
+        if tracking_results:
+            for item in tracking_results:
+                self.get_logger().info(f"ID: {item['id']} | Box: {item['bbox']}")
 
 def main(args=None):
     rclpy.init(args=args)
