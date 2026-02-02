@@ -1,24 +1,24 @@
-import { Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
-  bgPrimary,
-  bgSecondary,
-  bgTransparent,
-  borderPrimary,
-  borderRadius,
-  borderWidth,
-  center,
-  createResponsiveStyles,
-  fontSize,
-  fontWeight,
-  h,
-  mb,
-  textBackground,
-  textPrimary,
+    bgPrimary,
+    bgSecondary,
+    bgTransparent,
+    borderPrimary,
+    borderRadius,
+    borderWidth,
+    center,
+    createResponsiveStyles,
+    fontSize,
+    fontWeight,
+    h,
+    mb,
+    textBackground,
+    textPrimary,
 } from '@/utils/styles';
 import React from 'react';
 import { ActivityIndicator, TextStyle, TouchableOpacity, ViewStyle } from 'react-native';
+import { Text } from './Text';
 
 interface ButtonProps {
   title: string;

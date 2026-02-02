@@ -1,4 +1,5 @@
 import { ROUTES, SIZES } from '@/constants';
+import { formatDateKey, getMockReports } from '@/data/mockReports';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { useAuthStore } from '@/store';
@@ -9,7 +10,6 @@ import type { StackNavigationProp } from '@react-navigation/stack';
 import React, { useCallback, useState } from 'react';
 import { Platform, ScrollView, StatusBar, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatDateKey, getMockReports } from '@/data/mockReports';
 import { ChildProfileCard } from './components/ChildProfileCard';
 import { DailyReportSection } from './components/DailyReportSection';
 import { DeviceStatusCard } from './components/DeviceStatusCard';
@@ -34,7 +34,7 @@ export function HomeScreen({
   onProfileRegister,
 }: HomeScreenProps) {
 
-  const { nickname: storedNickname, accessToken } = useAuthStore();
+  const { nickname: storedNickname, refreshTokens } = useAuthStore();
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
@@ -50,11 +50,21 @@ export function HomeScreen({
 
   useFocusEffect(
     useCallback(() => {
-      initializeRegistrationState();
-      if (accessToken) {
-        syncDeviceRegisteredFromServer(accessToken);
+      let cancelled = false;
+      async function run() {
+        initializeRegistrationState();
+        await refreshTokens();
+        if (cancelled) return;
+        const token = useAuthStore.getState().accessToken;
+        if (token) {
+          syncDeviceRegisteredFromServer(token);
+        }
       }
-    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, accessToken])
+      run();
+      return () => {
+        cancelled = true;
+      };
+    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, refreshTokens])
   );
 
   const styles = createResponsiveStyles(

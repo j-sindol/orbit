@@ -1,12 +1,12 @@
-import { Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
   bgBackground,
   borderError,
+  borderRadius,
   borderSecondary,
   borderWidth,
-  borderRadius,
+  createResponsiveStyles,
   fontSize,
   fontWeight,
   h,
@@ -16,9 +16,9 @@ import {
   textError,
   textPrimary,
 } from '@/utils/styles';
-import { createResponsiveStyles } from '@/utils/styles';
 import React from 'react';
 import { TextInput, TextInputProps, View } from 'react-native';
+import { Text } from './Text';
 
 interface InputProps extends TextInputProps {
   label?: string;
