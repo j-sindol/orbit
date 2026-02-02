@@ -1,6 +1,6 @@
 import { ASYNC_STORAGE_KEYS } from "@/constants/keys";
+import { childrenApi, devicesApi, usersApi } from "@/services";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { childrenApi, usersApi } from "@/services";
 import { create } from "zustand";
 
 interface RegistrationState {
@@ -80,16 +80,34 @@ export const useRegistrationStore = create<RegistrationState>((set, get) => ({
             console.error('Failed to load registration state:', error);
           }
         },
-    syncDeviceRegisteredFromServer: async (accessToken: string) => {
-        try {
-            const profile = await usersApi.getMe(accessToken);
-            const hasDevice = profile.device_id != null;
-            set({ deviceRegistered: hasDevice });
-            await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, hasDevice ? 'true' : 'false');
-        } catch (error) {
-            console.warn('Failed to sync device registration state:', error);
-        }
-    },
+        syncDeviceRegisteredFromServer: async (accessToken: string) => {
+          try {
+              const profile = await usersApi.getMe(accessToken);
+              const hasDevice = profile.device_id != null;
+              set({ deviceRegistered: hasDevice });
+              await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, hasDevice ? 'true' : 'false');
+      
+              if (hasDevice && profile.device_id != null) {
+                  try {
+                      const deviceDetails = await devicesApi.getDevice(accessToken, profile.device_id);
+                      const deviceInfo: DeviceStatus = {
+                          batteryPercent: 100,
+                          isOnline: true,
+                          isOperating: false,
+                          serial_no: deviceDetails.serial_no,
+                          model_name: deviceDetails.model_name,
+                          firmware_version: deviceDetails.firmware_version,
+                      };
+                      set({ deviceInfo });
+                      await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_INFO, JSON.stringify(deviceInfo));
+                  } catch (deviceError) {
+                      console.warn('Failed to fetch device details:', deviceError);
+                  }
+              }
+          } catch (error) {
+              console.warn('Failed to sync device registration state:', error);
+          }
+      },
     syncChildProfileFromServer: async (accessToken: string) => {
         try {
             const child = await childrenApi.getChild(accessToken);

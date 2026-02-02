@@ -3,18 +3,18 @@ import { COLORS, SIZES } from '@/constants';
 import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
+import { childrenApi, devicesApi, usersApi } from '@/services';
 import { useAuthStore } from '@/store';
-import type { ChildProfile } from '@/store/registrationStore';
+import type { ChildProfile, DeviceStatus } from '@/store/registrationStore';
 import { useRegistrationStore } from '@/store/registrationStore';
-import { childrenApi, usersApi } from '@/services';
 import {
-    bgBackground,
-    createResponsiveStyles,
-    flex1,
-    fontSize,
-    mb,
-    textPrimary,
-    textSecondary
+  bgBackground,
+  createResponsiveStyles,
+  flex1,
+  fontSize,
+  mb,
+  textPrimary,
+  textSecondary
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -143,7 +143,6 @@ export function DeviceRegistrationScreen() {
     const trimmedSerial = serialNumber.trim();
     if (!trimmedSerial) {
       setErrorMessage('시리얼 넘버를 입력해주세요.');
-      console.log('시리얼 넘버를 입력해주세요');
       return;
     }
 
@@ -152,8 +151,6 @@ export function DeviceRegistrationScreen() {
 
     let token = accessToken;
     if (!token) {
-      setIsSubmitting(false);
-      setErrorMessage('로그인이 필요합니다.');
       const refreshed = await refreshTokens();
       if (refreshed) {
         token = useAuthStore.getState().accessToken;
@@ -161,18 +158,47 @@ export function DeviceRegistrationScreen() {
     }
 
     if (!token) {
-      console.log('로그인이 필요합니다');
+      setIsSubmitting(false);
+      setErrorMessage('로그인이 필요합니다.');
       return;
     }
 
     try {
       setErrorMessage('');
-      await usersApi.linkDevice(token, trimmedSerial);
+
+      // 1) 새 기기 생성 시도
+      try {
+        await devicesApi.createDevice(token, {
+          serial_no: trimmedSerial,
+          model_name: 'OrbitCare-V1',
+          firmware_version: 'v1.0',
+        });
+      } catch (createErr: unknown) {
+        const createError = createErr as { status?: number };
+        if (createError?.status !== 409) {
+          throw createErr;
+        }
+      }
+
+      // 2) 기기 연동
+      const linkResponse = await usersApi.linkDevice(token, trimmedSerial);
       useRegistrationStore.getState().setDeviceRegistered(true);
+
+      const deviceDetails = await devicesApi.getDevice(token, linkResponse.device_id);
+      const deviceInfo: DeviceStatus = {
+        batteryPercent: 100,
+        isOnline: true,
+        isOperating: false,
+        serial_no: linkResponse.serial_no,
+        model_name: deviceDetails.model_name,
+        firmware_version: deviceDetails.firmware_version,
+      };
+      useRegistrationStore.getState().setDeviceInfo(deviceInfo);
 
       // 기기 등록 상태를 AsyncStorage에 저장
       try {
         await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, 'true');
+        await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_INFO, JSON.stringify(deviceInfo));
       } catch (error) {
         console.error('기기 등록 상태 저장 실패:', error);
       }

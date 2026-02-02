@@ -1,7 +1,7 @@
 import { Text } from '@/components/common';
 import { COLORS, ROUTES, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
-import { resetToLogin } from '@/navigation';
+import { resetToLogin } from '@/navigation/rootNavigation';
 import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import {
@@ -36,6 +36,8 @@ export function SettingsScreen() {
   const { scale, verticalScale, fontScale } = useResponsive();
 
   const [confirmModal, setConfirmModal] = useState<ConfirmType>(null);
+
+  const { deviceInfo } = useRegistrationStore();
 
   const styles = createResponsiveStyles(
     {
@@ -305,19 +307,19 @@ export function SettingsScreen() {
           <View style={styles.robotColumn}>
             <View style={styles.robotColumnInner}>
               <Text style={styles.robotLabel}>시리얼 넘버</Text>
-              <Text style={styles.robotValue}>A304-DEV-0001</Text>
+              <Text style={styles.robotValue}>{deviceInfo?.serial_no ?? '-'}</Text>
             </View>
           </View>
           <View style={styles.robotColumn}>
             <View style={styles.robotColumnInner}>
               <Text style={styles.robotLabel}>이름</Text>
-              <Text style={styles.robotValue}>OrbitCare-V1</Text>
+              <Text style={styles.robotValue}>{deviceInfo?.model_name ?? '-'}</Text>
             </View>
           </View>
           <View style={styles.robotColumn}>
             <View style={styles.robotColumnInner}>
               <Text style={styles.robotLabel}>버전</Text>
-              <Text style={styles.robotValue}>v1.0</Text>
+              <Text style={styles.robotValue}>{deviceInfo?.firmware_version ?? '-'}</Text>
             </View>
           </View>
         </View>
