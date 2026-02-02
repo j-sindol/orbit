@@ -12,11 +12,6 @@ async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
     res = await db.execute(q)
     return res.scalar_one_or_none()
 
-async def get_user_by_id(db: AsyncSession, user_id: int) -> User | None:
-    q = select(User).where(User.id == user_id)
-    res = await db.execute(q)
-    return res.scalar_one_or_none()
-
 
 async def create_user(
     db: AsyncSession,

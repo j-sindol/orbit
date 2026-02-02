@@ -1,6 +1,7 @@
 import { ROUTES, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
+import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { bgBackground, createResponsiveStyles, flex1, px } from '@/utils/styles';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -33,11 +34,12 @@ export function HomeScreen({
   onProfileRegister,
 }: HomeScreenProps) {
 
+  const { nickname: storedNickname, accessToken } = useAuthStore();
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
-  const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState } = useRegistrationStore();
+  const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState, syncDeviceRegisteredFromServer } = useRegistrationStore();
   const todayKey = formatDateKey(new Date());
   const todayMockReport = getMockReports()[todayKey]?.report ?? null;
   const [dailyReport, setDailyReport] = useState<string | null>(null);
@@ -49,7 +51,10 @@ export function HomeScreen({
   useFocusEffect(
     useCallback(() => {
       initializeRegistrationState();
-    }, [initializeRegistrationState])
+      if (accessToken) {
+        syncDeviceRegisteredFromServer(accessToken);
+      }
+    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, accessToken])
   );
 
   const styles = createResponsiveStyles(
@@ -98,7 +103,7 @@ export function HomeScreen({
     <View style={[styles.container, { paddingTop: topInset, paddingLeft: insets.left, paddingRight: insets.right}]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <HomeHeader
-          nickname={nickname}
+          nickname={storedNickname || nickname}
           hasDevice={deviceRegistered}
           hasChildProfile={childProfileRegistered}
         />

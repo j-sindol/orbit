@@ -2,8 +2,10 @@ import { Button, Text } from '@/components/common';
 import { COLORS, ROUTES, SIZES } from '@/constants';
 import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
 import { useResponsive } from '@/hooks/useResponsive';
+import { useAuthStore } from '@/store';
 import type { ChildProfile } from '@/store/registrationStore';
 import { useRegistrationStore } from '@/store/registrationStore';
+import { childrenApi } from '@/services';
 import {
   bgBackground,
   createResponsiveStyles,
@@ -47,6 +49,9 @@ export function ChildProfileScreen() {
   const [gender, setGender] = useState<'M' | 'F' | null>(null);
   const [specialNotes, setSpecialNotes] = useState('');
   const [notesTags, setNotesTags] = useState<string[]>([]);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { accessToken, refreshTokens } = useAuthStore();
 
   const isEditMode = !!storedProfile;
 
@@ -204,6 +209,10 @@ export function ChildProfileScreen() {
           marginTop: verticalScale(SIZES.spacing.xl * 2),
         },
       ],
+      errorText: [
+        fontSize(fontScale(SIZES.fontSize.small)),
+        { color: COLORS.error, marginTop: scale(8) },
+      ],
       fieldRow: [
         {
           borderBottomWidth: 1,
@@ -232,9 +241,10 @@ export function ChildProfileScreen() {
   };
 
   function getAgeInMonths(birthDateStr: string): number {
-    const y = parseInt(birthDateStr.slice(0, 4),10);
-    const m = parseInt(birthDateStr.slice(4, 6),10);
-    const d = parseInt(birthDateStr.slice(6, 8),10);
+    const normalized = birthDateStr.replace(/-/g, '');
+    const y = parseInt(normalized.slice(0, 4),10);
+    const m = parseInt(normalized.slice(4, 6),10);
+    const d = parseInt(normalized.slice(6, 8),10);
     const birth = new Date(y, m - 1, d);
     const today = new Date();
     return (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth());
@@ -256,33 +266,84 @@ export function ChildProfileScreen() {
     navigation.navigate(ROUTES.MAIN_TABS, { screen: ROUTES.HOME });
   };
 
+  function formatBirthDate(yyyymmdd: string): string {
+    return `${yyyymmdd.slice(0, 4)}-${yyyymmdd.slice(4, 6)}-${yyyymmdd.slice(6, 8)}`;
+  }
+
   const handleSave = async () => {
     if (!name.trim() || !birthDate.trim() || !gender) {
       console.log('필수 정보를 모두 입력해주세요');
       return;
     }
-    console.log('아이 프로필 저장:', { name, birthDate, gender, notes: notesTags });
+    if (isSubmitting) return;
+    setIsSubmitting(true);
 
-    const childProfile: ChildProfile = {
-      childId: 'local-' + Date.now(),
-      name: name.trim(),
-      ageInMonths: getAgeInMonths(birthDate.trim()),
-      birthDate: birthDate.trim(),
-      gender: gender,
-      notes: notesTags.length > 0 ? notesTags : undefined,
-    };
-
-    useRegistrationStore.getState().setChildProfileRegistered(true);
-    useRegistrationStore.getState().setChildProfile(childProfile);
-
-    try {
-      await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED, 'true');
-      await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA, JSON.stringify(childProfile));
-    } catch (error) {
-      console.error('아이 프로필 등록 상태 저장 실패:', error);
+    const normalizedBirth = birthDate.replace(/\D/g, '');
+    if (normalizedBirth.length !== 8) {
+      setErrorMessage('생년월일은 8자리를 입력해주세요.');
+      setIsSubmitting(false);
+      return;
     }
 
-    navigation.navigate('MainTabs' as never);
+    let token = accessToken;
+    if (!token) {
+      const refreshed = await refreshTokens();
+      if (refreshed) {
+        token = useAuthStore.getState().accessToken;
+      }
+    }
+    if (!token) {
+      setErrorMessage('로그인이 필요합니다');
+      setIsSubmitting(false);
+      return;
+    }
+
+    const birthFormatted = formatBirthDate(normalizedBirth);
+    const notesPayload = notesTags.length > 0 ? notesTags.join('\n') : null;
+
+    try {
+      setErrorMessage('');
+      const response = await childrenApi.createChild(token, {
+        name: name.trim(),
+        birth: birthFormatted,
+        gender,
+        notes: notesPayload,
+      });
+
+      const childProfile: ChildProfile = {
+        childId: String(response.id),
+        name: response.name,
+        ageInMonths: getAgeInMonths(response.birth),
+        birthDate: birthDate.trim(), // 이거 로직에 연결되어야함
+        gender: response.gender,
+        notes: response.notes ? response.notes.split('\n').filter(Boolean) : undefined,
+      };
+
+      useRegistrationStore.getState().setChildProfileRegistered(true);
+      useRegistrationStore.getState().setChildProfile(childProfile);
+
+      try {
+        await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED, 'true');
+        await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA, JSON.stringify(childProfile));
+      } catch (error) {
+        console.error('아이 프로필 등록 상태 저장 실패:', error);
+      }
+
+      navigation.navigate('MainTabs' as never);
+    } catch (error) {
+      const err = error as { status?: number; data?: unknown };
+      const detail =
+        err?.data && typeof err.data === 'object' && 'detail' in err.data
+          ? (err.data as { detail?: string }).detail
+          : null;
+      if (err?.status === 400 && detail === 'Device not linked') {
+        setErrorMessage('기기 등록이 필요합니다');
+      } else {
+        setErrorMessage('아이 프로필 등록에 실패했습니다. 다시 시도해주세요.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -298,7 +359,7 @@ export function ChildProfileScreen() {
           {/* 헤더 */}
           <View style={styles.headerContainer}>
             <View style={styles.header}>
-              <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+              <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('MainTabs' as never)}>
                 <Ionicons name="chevron-back" size={24} color="#000" />
               </TouchableOpacity>
               <Text style={styles.title} fontWeight="bold">아이 프로필</Text>
@@ -462,12 +523,25 @@ export function ChildProfileScreen() {
                   )}
                 </View>
 
-                <View style={styles.buttonContainer}>
-                  <Button title="아이 프로필 저장" onPress={handleSave} variant="primary" />
-                </View>
-              </>
+            {/* 저장 버튼 */}
+            <View style={styles.buttonContainer}>
+              <Button
+                title="아이 프로필 저장"
+                onPress={handleSave}
+                variant="primary"
+                disabled={isSubmitting}
+                loading={isSubmitting}
+              />
+            </View>
+            {!!errorMessage && (
+              <Text style={styles.errorText} fontWeight="regular">
+                {errorMessage}
+              </Text>
+            )}
+            </>
             )}
           </View>
+          
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

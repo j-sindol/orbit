@@ -37,6 +37,9 @@ async def get_current_user(
     user_id: int = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ) -> User:
+    """
+    로그인 유저의 user id로 user 객체를 반환하는 함수
+    """
     user = await db.scalar(select(User).where(User.id == user_id))
 
     if user is None:

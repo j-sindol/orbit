@@ -1,6 +1,7 @@
 import { COLORS } from '@/constants';
 import { AppNavigator } from '@/navigation';
 import { SplashScreen } from '@/screens';
+import { useAuthStore } from '@/store';
 import { useFonts } from 'expo-font';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -27,20 +28,21 @@ function getHandwritingFonts(): Record<string, unknown> {
 }
 
 // 탐사 일지용 GangwonEduSaeeum (로컬 assets/fonts에 .otf 추가 시 적용)
-function getGangwonFont(): Record<string, unknown> {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires -- 선택적 폰트
-    return { GangwonEduSaeeum: require('@/assets/fonts/GangwonEduSaeeum_OTFMediumA.otf') };
-  } catch {
-    return { GangwonEduSaeeum: { uri: 'https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduSaeeum_OTFMediumA.otf' } };
-  }
-}
+// function getGangwonFont(): Record<string, unknown> {
+//   try {
+//     // eslint-disable-next-line @typescript-eslint/no-var-requires -- 선택적 폰트
+//     return { GangwonEduSaeeum: require('@/assets/fonts/GangwonEduSaeeum_OTFMediumA.ttf') };
+//   } catch {
+//     return { GangwonEduSaeeum: { uri: 'https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduSaeum_OTFMediumA.ttf' } };
+//   }
+// }
 
 // 앱이 준비될 때까지 스플래시 화면 유지
 ExpoSplashScreen.preventAutoHideAsync();
 
 export default function App() {
   const { width: windowWidth } = useWindowDimensions();
+  const { hydrate } = useAuthStore();
   const [fontsLoaded, fontError] = useFonts({
     'Pretendard-Thin': require('@/assets/fonts/Pretendard-Thin.otf'),
     'Pretendard-ExtraLight': require('@/assets/fonts/Pretendard-ExtraLight.otf'),
@@ -53,7 +55,7 @@ export default function App() {
     'Pretendard-Black': require('@/assets/fonts/Pretendard-Black.otf'),
     ...getHandwritingFonts(),
     // 탐사 일지용 강원교육새움 (로컬 파일 없으면 미적용, assets/fonts에 .otf 추가 시 require로 교체)
-    ...getGangwonFont(),
+    // ...getGangwonFont(),
   });
 
   const [isReady, setIsReady] = useState(false);
@@ -83,6 +85,7 @@ export default function App() {
             await new Promise(resolve => setTimeout(resolve, 100));
           }
 
+          await hydrate();
           if (!cancelled) setIsReady(true);
         }
       } catch (e) {

@@ -1,6 +1,7 @@
 import { Text } from '@/components/common';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
+import { useAuthStore } from '@/store';
 import { registerSchema, type RegisterFormData } from '@/utils/validation';
 import { Ionicons } from '@expo/vector-icons';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -30,14 +31,18 @@ const ERROR_RED = '#FF0000';
 export function RegisterScreen() {
   const navigation = useNavigation<RegisterScreenNavigationProp>();
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
 
   const { scale, verticalScale, fontScale } = useResponsive();
+  const { register } = useAuthStore();
 
   const {
     control,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<RegisterFormData>({
     resolver: yupResolver(registerSchema),
@@ -51,8 +56,44 @@ export function RegisterScreen() {
     },
   });
 
-  const onSubmit = (data: RegisterFormData) => {
-    console.log('Register:', data);
+  const onSubmit = async (data: RegisterFormData) => {
+    const birthRaw = (data.birthDate || '').trim();
+    if (birthRaw.length > 0 && birthRaw.length !== 8) {
+      setError('birthDate', { type: 'manual', message: '생년월일 8자리를 입력해주세요.' });
+      return;
+    }
+    const birth =
+      birthRaw.length === 8
+        ? `${birthRaw.slice(0, 4)}-${birthRaw.slice(4, 6)}-${birthRaw.slice(6, 8)}`
+        : null;
+    const name = (data.name || '').trim();
+    setApiError(null);
+    setIsSubmitting(true);
+    try {
+      await register({
+        email: data.email,
+        password: data.password,
+        nickname: data.nickname,
+        name: name.length > 0 ? name : null,
+        birth,
+      });
+      navigation.navigate('MainTabs', undefined);
+    } catch (error) {
+      const status =
+        typeof error === 'object' &&
+        error !== null &&
+        'status' in error &&
+        typeof (error as { status?: number }).status === 'number'
+          ? (error as { status: number }).status
+          : null;
+      if (status === 409) {
+        setError('email', { type: 'manual', message: '이미 등록된 이메일입니다.' });
+      } else {
+        setApiError('회원가입에 실패했습니다. 입력값을 확인해주세요.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const styles = useMemo(
@@ -196,6 +237,7 @@ export function RegisterScreen() {
                 )}
               />
               {errors.email?.message && <Text style={styles.errorText} fontWeight="regular">{errors.email.message}</Text>}
+              {apiError && <Text style={styles.errorText} fontWeight="regular">{apiError}</Text>}
             </View>
 
             <View style={styles.inputGroup}>
@@ -305,6 +347,7 @@ export function RegisterScreen() {
             <TouchableOpacity
               style={styles.registerButton}
               onPress={handleSubmit(onSubmit)}
+              disabled={isSubmitting}
             >
               <Text style={styles.registerButtonText} fontWeight="medium">회원가입</Text>
             </TouchableOpacity>

@@ -1,2 +1,2 @@
 // Config exports
-export {};
+export { ENV } from './env';

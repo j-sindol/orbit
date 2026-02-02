@@ -9,6 +9,7 @@ from app.core.exception_handlers import (
 from app.core.exceptions import AppError
 from app.infra.mqtt.connection import run_mqtt_listener
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware # 웹에서만 필요(개발용)
 
 
 # 서버 시작/종료 시 실행될 MQTT 로직
@@ -29,6 +30,17 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title="BE API", version="0.1.0", lifespan=lifespan)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:8081",
+            "http://127.0.0.1:8081",
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(Exception, unhandled_error_handler)

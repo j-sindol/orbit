@@ -42,6 +42,9 @@ async def register_api(payload: RegisterRequest, db: AsyncSession = Depends(get_
 
 @router.post("/login", response_model=TokenResponse)
 async def login_api(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
+    """
+    로그인
+    """
     try:
         return await service.login(
             db,
