@@ -20,7 +20,6 @@ pipeline {
                     echo "========================================================"
                     echo "[Jenkins 배포 프로세스를 시작]"
                     echo "빌드 번호 : #${env.BUILD_NUMBER}"
-                    echo "대상 브랜치 : ${env.BRANCH_NAME}"
                     echo "깃랩 주소 : ${GIT_URL}"
                     echo "작업 폴더 : ${env.WORKSPACE}"
                     echo "========================================================"
@@ -30,13 +29,23 @@ pipeline {
 
         stage('Git Update') {
             steps {
-                updateGitlabCommitStatus name: 'build', state: 'running'
-
-                git branch: "${env.BRANCH_NAME}",
-                    credentialsId: "${GIT_CREDENTIAL_ID}",
-                    url: "${GIT_URL}"
-                
                 script {
+                    // 1. 상태 전송
+                    try {
+                        updateGitlabCommitStatus name: 'build', state: 'running'
+                    } catch (Exception e) {
+                        echo "[GitLab 상태 전송 실패]: ${e.message}"
+                    }
+
+                    // 2. 젠킨스 설정에서 감지한 브랜치 가져오기
+                    checkout scm
+                        
+                    // 3. 현재 브랜치 이름 파싱
+                    if (env.GIT_BRANCH) {
+                        env.BRANCH_NAME = env.GIT_BRANCH.replace('origin/', '')
+                    }
+                    
+                    echo "[GIT INFO] 현재 브랜치: ${env.BRANCH_NAME}"
                     echo "[GIT INFO] 최신 커밋 정보"
                     sh 'git log -1 --pretty=format:"%h - %an : %s" --graph'
                 }
@@ -47,7 +56,7 @@ pipeline {
             when { changeset "${BE_DIR}/**" }
             steps {
                 dir("${BE_DIR}") {
-                    echo "[테스트 실행] - 백엔드 코드 변경으로 테스트 실행"
+                    echo "[테스트 실행] 백엔드 변경 감지됨"
                     sh './gradlew clean test'
                     echo "[테스트 통과]" 
                 }
