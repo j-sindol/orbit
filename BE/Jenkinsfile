@@ -1,0 +1,104 @@
+pipeline {
+    agent any
+
+    options {
+        gitLabConnection('orbit-gitlab')
+        // 빌드시간 분석용
+        timestamps()
+    }
+
+    environment {
+        GIT_CREDENTIAL_ID = 'jenkins-key'
+        GIT_URL = 'https://lab.ssafy.com/s14-webmobile3-sub1/S14P11A304.git'
+        BE_DIR = 'BE'
+    }
+
+    stages {
+        stage('Initialize & Log') {
+            steps {
+                script {
+                    echo "========================================================"
+                    echo "[Jenkins 배포 프로세스를 시작]"
+                    echo "빌드 번호 : #${env.BUILD_NUMBER}"
+                    echo "대상 브랜치 : ${env.BRANCH_NAME}"
+                    echo "깃랩 주소 : ${GIT_URL}"
+                    echo "작업 폴더 : ${env.WORKSPACE}"
+                    echo "========================================================"
+                }
+            }
+        }
+
+        stage('Git Update') {
+            steps {
+                updateGitlabCommitStatus name: 'build', state: 'running'
+
+                git branch: "${env.BRANCH_NAME}",
+                    credentialsId: "${GIT_CREDENTIAL_ID}",
+                    url: "${GIT_URL}"
+                
+                script {
+                    echo "[GIT INFO] 최신 커밋 정보"
+                    sh 'git log -1 --pretty=format:"%h - %an : %s" --graph'
+                }
+            }
+        }
+
+        stage('Backend Test') {
+            when { changeset "${BE_DIR}/**" }
+            steps {
+                dir("${BE_DIR}") {
+                    echo "[테스트 실행] - 백엔드 코드 변경으로 테스트 실행"
+                    sh './gradlew clean test'
+                    echo "[테스트 통과]" 
+                }
+            }
+        }
+
+        stage('Deploy Backend') {
+            when {
+                allOf {
+                    // 브랜치 조건: master 이거나 develop 일 때
+                    expression {
+                        return env.BRANCH_NAME == 'master' || env.BRANCH_NAME == 'develop' || env.BRANCH_NAME == 'main'
+                    }
+                    changeset "${BE_DIR}/**"
+                }
+            }
+            steps {
+                dir("${BE_DIR}") {
+                    script {
+                        echo "========================================================"
+                        echo "[배포 시작] (Target: ${env.BRANCH_NAME})"
+                        echo "========================================================"
+
+                        echo "[Docker] 배포 전 실행 중인 컨테이너 목록:"
+                        sh 'docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" || true'
+
+                        echo "[Docker] 기존 서비스 종료 중 (Down)..."
+                        sh 'docker compose down'
+
+                        echo "[Docker] 이미지를 새로 빌드하고 시작합니다 (Up --build)..."
+                        sh 'docker compose up -d --build'
+
+                        echo "[Docker] 배포 후 컨테이너 상태 확인:"
+                        sh 'docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'
+                        
+                        echo "[Clean] 사용하지 않는 이미지 정리 (Prune)..."
+                        sh 'docker image prune -f'
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            updateGitlabCommitStatus name: 'build', state: 'success'
+            echo "[배포 성공]"
+        }
+        failure {
+            updateGitlabCommitStatus name: 'build', state: 'failed'
+            echo "[배포 실패]"
+        }
+    }
+}
