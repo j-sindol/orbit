@@ -2,41 +2,72 @@ import { Button, Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
+import { usersApi } from '@/services';
+import type { UserMeResponse } from '@/services/api/users';
+import { useAuthStore } from '@/store';
 import {
-    bgBackground,
-    createResponsiveStyles,
-    flex1,
-    fontSize,
-    mb,
-    textSecondary
+  bgBackground,
+  createResponsiveStyles,
+  flex1,
+  fontSize,
+  mb,
+  textSecondary
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-    Platform,
-    ScrollView,
-    StatusBar,
-    TextInput,
-    TouchableOpacity,
-    View
+  Platform,
+  ScrollView,
+  StatusBar,
+  TextInput,
+  TouchableOpacity,
+  View
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type MyPageNavigationProp = StackNavigationProp<RootStackParamList, 'MyPage'>;
 
-/** 시연용 데이터 (실제 연동 시 API/스토어로 교체) */
-const MOCK_USER = {
-  email: 'werther0704@gmail.com',
-  password: '***********',
-  name: '이수연',
-  nickname: '떡잎마을철수',
-  birthDate: '1993-03-24',
-};
+/** API birth (YYYY-MM-DD 문자열 또는 undefined) → 화면 표시용 */
+function formatBirth(birth: string | null | undefined): string {
+  if (birth == null || birth === '') return '-';
+  return String(birth);
+}
 
 export function MyPageScreen() {
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const refreshTokens = useAuthStore((s) => s.refreshTokens);
+  const [profile, setProfile] = useState<UserMeResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const navigation = useNavigation<MyPageNavigationProp>();
+  const passwordLength = useAuthStore((s) => s.passwordLength);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let token = accessToken;
+      if (!token) {
+        const ok = await refreshTokens();
+        if (!ok || cancelled) return;
+        token = useAuthStore.getState().accessToken;
+      }
+      if (!token) {
+        if (!cancelled) setLoadError('로그인이 만료되었습니다.');
+        return;
+      }
+      try {
+        const data = await usersApi.getMe(token);
+        if (!cancelled) setProfile(data);
+      } catch {
+        if (!cancelled) setLoadError('정보를 불러오지 못했습니다.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [accessToken, refreshTokens]);
   const insets = useSafeAreaInsets();
   const topInset =
     insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
@@ -52,8 +83,14 @@ export function MyPageScreen() {
   const [pwError, setPwError] = useState('');
   
   const [isNicknameEditing, setIsNicknameEditing] = useState(false);
-  const [nicknameValue, setNicknameValue] = useState(MOCK_USER.nickname);
-  const [nicknameEditValue, setNicknameEditValue] = useState(MOCK_USER.nickname);
+  const [nicknameValue, setNicknameValue] = useState(profile?.nickname ?? '');
+  const [nicknameEditValue, setNicknameEditValue] = useState(profile?.nickname ?? '');
+  useEffect(() => {
+    if (profile?.nickname != null) {
+      setNicknameValue(profile.nickname);
+      setNicknameEditValue(profile.nickname);
+    }
+  }, [profile?.nickname]);
   const styles = createResponsiveStyles(
     {
       container: [flex1, bgBackground],
@@ -270,21 +307,33 @@ export function MyPageScreen() {
         </View>
 
         <View style={styles.form}>
+          {loading && (
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label} fontWeight="regular">정보 불러오는 중...</Text>
+            </View>
+          )}
+          {!loading && loadError ? (
+            <View style={styles.fieldGroup}>
+              <Text style={[styles.label, { color: COLORS.error }]} fontWeight="regular">{loadError}</Text>
+            </View>
+          ) : null}
+          {!loading && !loadError && profile != null ? (
+            <>
           {/* 이메일 */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label} fontWeight="medium">이메일</Text>
             <View style={styles.fieldRow}>
-              <Text style={styles.fieldValue}>{MOCK_USER.email}</Text>
+              <Text style={styles.fieldValue}>{profile.email ?? '-'}</Text>
             </View>
           </View>
 
-                    {/* 비밀번호 */}
+                    {/* 비밀번호 - 항상 마스킹, 길이는 로그인/회원가입 시 저장한 비밀번호 길이와 동일 */}
                     <View style={styles.fieldGroup}>
             {!isPasswordEditMode ? (
               <>
                 <Text style={styles.label} fontWeight="medium">비밀번호</Text>
                 <View style={styles.fieldRow}>
-                  <Text style={styles.fieldValue}>{MOCK_USER.password}</Text>
+                  <Text style={styles.fieldValue}>{'*'.repeat(Math.max(0, passwordLength ?? 8))}</Text>
                 </View>
                 <View style={styles.passwordActionWrap}>
   <TouchableOpacity style={styles.passwordActionButton} onPress={togglePasswordEditMode} activeOpacity={0.7}>
@@ -367,7 +416,7 @@ export function MyPageScreen() {
           <View style={styles.fieldGroup}>
             <Text style={styles.label} fontWeight="medium">이름</Text>
             <View style={styles.fieldRow}>
-              <Text style={styles.fieldValue}>{MOCK_USER.name}</Text>
+              <Text style={styles.fieldValue}>{profile.name ?? '-'}</Text>
             </View>
           </View>
 
@@ -404,7 +453,7 @@ export function MyPageScreen() {
           <View style={styles.fieldGroup}>
             <Text style={styles.label} fontWeight="medium">생년월일</Text>
             <View style={styles.fieldRow}>
-              <Text style={styles.fieldValue}>{MOCK_USER.birthDate}</Text>
+              <Text style={styles.fieldValue}>{formatBirth(profile.birth)}</Text>
             </View>
           </View>
 
@@ -414,6 +463,8 @@ export function MyPageScreen() {
           <View style={styles.bottomButton}>
             <Button title="내 정보 저장" onPress={saveAllInfo} variant="primary" />
           </View>
+            </>
+          ) : null}
         </View>
       </ScrollView>
     </View>

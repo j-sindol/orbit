@@ -42,8 +42,14 @@ function getHandwritingFonts(): Record<string, unknown> {
   return out;
 }
 
-// 탐사 일지용 GangwonEduSaeeum (로컬 — expo-font가 웹/네이티브에서 안정적으로 적용)
+// 탐사 일지용 GangwonEduSaeeum (웹: CDN woff 사용 시 OTS 에러 회피, 네이티브: 로컬 TTF)
+const GANGWON_CDN_URL =
+  'https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduSaeeum_OTFMediumA.woff';
+
 function getGangwonFont(): Record<string, unknown> {
+  if (Platform.OS === 'web') {
+    return {};
+  }
   return {
     GangwonEduSaeeum: require('@/assets/fonts/GangwonEduSaeeum_OTFMediumA.ttf'),
   };
@@ -76,8 +82,18 @@ export default function App() {
           // 최소 스플래시 표시 시간
           await new Promise(resolve => setTimeout(resolve, 2000));
 
-          // 웹 환경에서 폰트가 완전히 로드될 때까지 추가 대기
+          // 웹 환경: GangwonEduSaeeum CDN woff 로드 (로컬 OTF/TTF는 OTS 에러 발생)
           if (Platform.OS === 'web' && typeof document !== 'undefined') {
+            try {
+              const gangwonFace = new FontFace(
+                'GangwonEduSaeeum',
+                `url(${GANGWON_CDN_URL}) format('woff')`
+              );
+              (document.fonts as unknown as { add: (f: FontFace) => void }).add(gangwonFace);
+              await gangwonFace.load();
+            } catch (e) {
+              console.warn('GangwonEduSaeeum CDN load failed:', e);
+            }
             try {
               await document.fonts.ready;
               await new Promise(resolve => setTimeout(resolve, 300));

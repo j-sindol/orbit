@@ -2,26 +2,28 @@ import { Button, Text } from '@/components/common';
 import { COLORS, ROUTES, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
+import { authApi } from '@/services';
+import { useAuthStore } from '@/store';
 import {
-    bgBackground,
-    createResponsiveStyles,
-    flex1,
-    fontSize,
-    mb,
-    textSecondary,
+  bgBackground,
+  createResponsiveStyles,
+  flex1,
+  fontSize,
+  mb,
+  textSecondary,
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import React, { useState } from 'react';
 import {
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StatusBar,
-    TextInput,
-    TouchableOpacity,
-    View,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -33,11 +35,10 @@ type PasswordReconfirmNavigationProp = StackNavigationProp<
   'PasswordReconfirm'
 >;
 
-/** 시연용: 통과 시 사용할 비밀번호 (실제 연동 시 API 검증으로 교체) */
-const DEMO_PASSWORD = 'password123';
-
 export function PasswordReconfirmScreen() {
   const navigation = useNavigation<PasswordReconfirmNavigationProp>();
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const refreshTokens = useAuthStore((s) => s.refreshTokens);
   const insets = useSafeAreaInsets();
   const topInset =
     insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
@@ -46,6 +47,7 @@ export function PasswordReconfirmScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const styles = createResponsiveStyles(
     {
@@ -119,19 +121,43 @@ export function PasswordReconfirmScreen() {
     { scale, verticalScale, fontScale }
   );
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setError('');
     if (!password.trim()) {
       setError('비밀번호를 입력해주세요.');
       return;
     }
-    if (password !== DEMO_PASSWORD) {
-      setError('비밀번호가 일치하지 않습니다. 다시 입력해주세요.');
+    let token = accessToken;
+    if (!token) {
+      const refreshed = await refreshTokens();
+      if (!refreshed) {
+        setError('로그인이 만료되었습니다. 다시 로그인해주세요.');
+        return;
+      }
+      token = useAuthStore.getState().accessToken;
+    }
+    if (!token) {
+      setError('로그인이 만료되었습니다. 다시 로그인해주세요.');
       return;
     }
-    // 통과 시: 마이페이지(내 정보 수정) 화면으로 이동. 해당 화면 없으면 일단 뒤로가기.
-    navigation.navigate(ROUTES.MY_PAGE as never);
-    // TODO: navigation.navigate(ROUTES.MY_PAGE) when My Page screen exists
+    setLoading(true);
+    try {
+      const res = await authApi.verifyPassword(password, token);
+      if (res.ok) {
+        navigation.navigate(ROUTES.MY_PAGE as never);
+      } else {
+        setError('비밀번호가 일치하지 않습니다. 다시 입력해주세요.');
+      }
+    } catch (e: unknown) {
+      const status = (e as { status?: number })?.status;
+      if (status === 401) {
+        setError('비밀번호가 일치하지 않습니다. 다시 입력해주세요.');
+      } else {
+        setError('확인에 실패했습니다. 다시 시도해주세요.');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -217,7 +243,12 @@ export function PasswordReconfirmScreen() {
             </View>
 
             <View style={styles.buttonContainer}>
-              <Button title="입력 완료" onPress={handleSubmit} variant="primary" />
+              <Button
+                title={loading ? '확인 중...' : '입력 완료'}
+                onPress={handleSubmit}
+                variant="primary"
+                disabled={loading}
+              />
             </View>
           </View>
         </ScrollView>

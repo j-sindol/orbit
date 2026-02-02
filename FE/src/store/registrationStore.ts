@@ -179,6 +179,7 @@ function mapChildResponseToProfile(child: {
     childId: String(child.id),
     name: child.name,
     ageInMonths: getAgeInMonthsFromDateString(child.birth),
+    birthDate: child.birth ? child.birth.replace(/-/g, '') : undefined,
     gender: child.gender,
     notes: parseNotes(child.notes),
   };

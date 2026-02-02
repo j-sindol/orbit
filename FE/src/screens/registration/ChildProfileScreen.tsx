@@ -2,10 +2,10 @@ import { Button, Text } from '@/components/common';
 import { COLORS, ROUTES, SIZES } from '@/constants';
 import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
 import { useResponsive } from '@/hooks/useResponsive';
+import { childrenApi } from '@/services';
 import { useAuthStore } from '@/store';
 import type { ChildProfile } from '@/store/registrationStore';
 import { useRegistrationStore } from '@/store/registrationStore';
-import { childrenApi } from '@/services';
 import {
   bgBackground,
   createResponsiveStyles,
@@ -43,6 +43,7 @@ export function ChildProfileScreen() {
   const childProfileRegistered = useRegistrationStore((s) => s.childProfileRegistered);
   const storedProfile = useRegistrationStore((s) => s.childProfile);
   const setChildProfile = useRegistrationStore((s) => s.setChildProfile);
+  const syncChildProfileFromServer = useRegistrationStore((s) => s.syncChildProfileFromServer);
 
   const [name, setName] = useState('');
   const [birthDate, setBirthDate] = useState('');
@@ -51,17 +52,59 @@ export function ChildProfileScreen() {
   const [notesTags, setNotesTags] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   const { accessToken, refreshTokens } = useAuthStore();
 
   const isEditMode = !!storedProfile;
 
-  // 이미 등록된 프로필이 있으면 AsyncStorage에서 불러와 스토어에 넣고 수정 모드로 표시
+  // 진입 시 서버에서 아이 프로필 조회 후 스토어/AsyncStorage 동기화
   useEffect(() => {
-    if (!childProfileRegistered) return;
+    let cancelled = false;
+    (async () => {
+      let token = accessToken;
+      if (!token) {
+        const ok = await refreshTokens();
+        if (!ok || cancelled) {
+          if (!cancelled) setLoading(false);
+          return;
+        }
+        token = useAuthStore.getState().accessToken;
+      }
+      if (!token) {
+        if (!cancelled) setLoading(false);
+        return;
+      }
+      setFetchError('');
+      try {
+        await syncChildProfileFromServer(token);
+      } catch (e) {
+        if (cancelled) return;
+        const err = e as { status?: number; data?: unknown };
+        const detail =
+          err?.data && typeof err.data === 'object' && 'detail' in err.data
+            ? (err.data as { detail?: string }).detail
+            : null;
+        if (err?.status === 404 || detail === 'Child not found') {
+          setFetchError('');
+        } else {
+          setFetchError('아이 프로필을 불러오지 못했습니다.');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [accessToken, refreshTokens, syncChildProfileFromServer]);
+
+  // 서버 동기화 후, 로컬에만 있는 경우 AsyncStorage에서 스토어로 채우기 + notesTags 동기화
+  useEffect(() => {
+    if (loading) return;
     if (storedProfile) {
       setNotesTags(storedProfile.notes ?? []);
       return;
     }
+    if (!childProfileRegistered) return;
     let cancelled = false;
     (async () => {
       try {
@@ -75,7 +118,7 @@ export function ChildProfileScreen() {
       }
     })();
     return () => { cancelled = true; };
-  }, [childProfileRegistered, storedProfile, setChildProfile]);
+  }, [loading, childProfileRegistered, storedProfile, setChildProfile]);
 
   const styles = createResponsiveStyles(
     {
@@ -367,7 +410,15 @@ export function ChildProfileScreen() {
           </View>
 
           <View style={styles.form}>
-            {isEditMode ? (
+            {loading ? (
+              <View style={mb(verticalScale(SIZES.spacing.lg))}>
+                <Text style={styles.label} fontWeight="regular">아이 프로필 불러오는 중...</Text>
+              </View>
+            ) : fetchError ? (
+              <View style={mb(verticalScale(SIZES.spacing.lg))}>
+                <Text style={[styles.label, { color: COLORS.error }]} fontWeight="regular">{fetchError}</Text>
+              </View>
+            ) : isEditMode ? (
               <>
                 {/* 보기/수정 모드: 이름·생년월일·성별 읽기 전용, 특이사항만 수정 */}
                 <View style={mb(verticalScale(SIZES.spacing.lg))}>
@@ -440,7 +491,7 @@ export function ChildProfileScreen() {
               </>
             ) : (
               <>
-                {/* 등록 모드 */}
+                {/* 등록 모드 (서버에 아이 없음) */}
                 <View style={mb(verticalScale(SIZES.spacing.lg))}>
                   <Text style={styles.label} fontWeight="medium">이름</Text>
                   <View style={styles.inputContainer}>
