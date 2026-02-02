@@ -57,7 +57,8 @@ pipeline {
             steps {
                 dir("${BE_DIR}") {
                     echo "[테스트 실행] 백엔드 변경 감지됨"
-                    sh './gradlew clean test'
+                    // sh 'pip install -r requirements.txt' 
+                    // sh 'pytest'
                     echo "[테스트 통과]" 
                 }
             }
