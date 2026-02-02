@@ -14,6 +14,10 @@ class ChildCreate(BaseModel):
     notes: str | None = None
 
 
+class ChildNotesUpdate(BaseModel):
+    notes: str | None = None
+
+
 class ChildOut(BaseModel):
     id: int
     device_id: int | None

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import NotFoundError, ValidationError
 from app.domains.children.model import Child
-from app.domains.children.schema import ChildCreate
+from app.domains.children.schema import ChildCreate, ChildNotesUpdate
 from app.domains.users.model import User
 
 
@@ -60,4 +60,35 @@ async def get_first_child_by_user_device(
     if child is None:
         raise NotFoundError("Child not found")
 
+    return child
+
+
+async def update_latest_child_notes_by_user_device(
+    db: AsyncSession,
+    *,
+    user: User,
+    payload: ChildNotesUpdate,
+) -> Child:
+    if user.device_id is None:
+        raise ValidationError("Device not linked")
+
+    stmt = (
+        select(Child)
+        .where(Child.device_id == user.device_id)
+        .order_by(Child.created_at.asc())
+        .limit(1)
+    )
+    child = await db.scalar(stmt)
+
+    if child is None:
+        raise NotFoundError("Child not found")
+
+    notes = payload.notes
+    if notes is not None and notes.strip() == "":
+        notes = None
+
+    child.notes = notes
+
+    await db.flush()
+    await db.refresh(child)
     return child
