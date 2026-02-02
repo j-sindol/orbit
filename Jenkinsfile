@@ -3,7 +3,6 @@ pipeline {
 
     options {
         gitLabConnection('orbit-gitlab')
-        // 빌드시간 분석용
         timestamps()
     }
 
@@ -75,32 +74,33 @@ pipeline {
                 }
             }
             steps {
-                dir("${BE_DIR}") {
-                    script {
-                        echo "========================================================"
-                        echo "[배포 시작] (Target: ${env.BRANCH_NAME})"
-                        echo "========================================================"
+                script {
+                    echo "========================================================"
+                    echo "[배포 시작] (Target: ${env.BRANCH_NAME})"
+                    echo "========================================================"
 
-                        echo "[Docker] 배포 전 실행 중인 컨테이너 목록:"
-                        sh 'docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" || true'
-
-                        echo "[Docker] 기존 서비스 종료 중 (Down)..."
-                        sh 'docker compose down'
-
-                        echo "[Docker] 이미지를 새로 빌드하고 시작합니다 (Up --build)..."
-                        sh 'docker compose up -d --build'
-
-                        echo "[Docker] 배포 후 컨테이너 상태 확인:"
-                        sh 'docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'
-                        
-                        echo "[Clean] 사용하지 않는 이미지 정리 (Prune)..."
-                        sh 'docker image prune -f'
+                    // .env 파일 생성
+                    withCredentials([file(credentialsId: 'backend-env', variable: 'ENV_FILE')]) {
+                        sh 'cp $ENV_FILE .env'
+                        echo "[설정] .env 파일 생성 완료"
                     }
+
+                    echo "[Docker] 배포 전 컨테이너 상태:"
+                    sh 'docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" || true'
+
+                    echo "[Docker] api 컨테이너만 새로 빌드"
+                    sh 'docker compose up -d --build api'
+
+                    echo "[Docker] 배포 후 컨테이너 상태:"
+                    sh 'docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'
+                        
+                    echo "[Clean] 미사용 이미지 정리"
+                    sh 'docker image prune -f'
                 }
             }
         }
     }
-
+    
     post {
         success {
             updateGitlabCommitStatus name: 'build', state: 'success'

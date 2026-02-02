@@ -39,7 +39,7 @@ services:
       TZ: ${TZ:-Asia/Seoul}
     volumes:
       - pg_data:/var/lib/postgresql/data
-      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./BE/database/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -50,7 +50,7 @@ services:
 
   api:
     build:
-      context: .
+      context: ./BE
       dockerfile: Dockerfile
     container_name: be-api
     restart: unless-stopped
