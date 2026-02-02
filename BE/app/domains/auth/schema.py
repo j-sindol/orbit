@@ -31,3 +31,9 @@ class AccessTokenResponse(BaseModel):
     token_type: str = "bearer"
     access_token: str
     expires_in: int  # seconds
+
+class PasswordVerifyRequest(BaseModel):
+    password: str = Field(min_length=1)
+
+class PasswordVerifyResponse(BaseModel):
+    ok: bool
