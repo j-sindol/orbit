@@ -66,11 +66,14 @@ pipeline {
         stage('Deploy Backend') {
             when {
                 allOf {
-                    // 브랜치 조건: master 이거나 develop 일 때
                     expression {
                         return env.BRANCH_NAME == 'master' || env.BRANCH_NAME == 'develop' || env.BRANCH_NAME == 'main'
                     }
-                    changeset "${BE_DIR}/**"
+                    anyOf {
+                        changeset "${BE_DIR}/**"
+                        changeset "docker-compose.yml"
+                        changeset "Dockerfile"
+                    }
                 }
             }
             steps {
