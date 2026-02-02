@@ -30,13 +30,27 @@ pipeline {
 
         stage('Git Update') {
             steps {
-                updateGitlabCommitStatus name: 'build', state: 'running'
+                // 1. 상태 전송 시도
+                try {
+                    updateGitlabCommitStatus name: 'build', state: 'running'
+                } catch (Exception e) {
+                    echo "[GitLab 상태 전송 실패]: ${e.message}"
+                }
+                
+                // 2. 젠킨스 설정에서 감지한 브랜치를 자동으로 가져오기
+                checkout scm
+
+                // 3. 현재 브랜치 이름 파악
+                if (env.GIT_BRANCH) {
+                    env.BRANCH_NAME = env.GIT_BRANCH.replace('origin/', '')
+                }
 
                 git branch: "${env.BRANCH_NAME}",
                     credentialsId: "${GIT_CREDENTIAL_ID}",
                     url: "${GIT_URL}"
                 
                 script {
+                    echo "[GIT INFO] 현재 브랜치: ${env.BRANCH_NAME}"
                     echo "[GIT INFO] 최신 커밋 정보"
                     sh 'git log -1 --pretty=format:"%h - %an : %s" --graph'
                 }
