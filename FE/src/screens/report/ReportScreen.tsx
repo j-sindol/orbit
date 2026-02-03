@@ -1,8 +1,11 @@
 import { Text } from '@/components/common';
 import { COLORS, FONTS, SIZES } from '@/constants';
-import { formatDateKey, getMockReports } from '@/data/mockReports';
+import { DEFAULT_TIMELINE_EVENTS, formatDateKey } from '@/data/mockReports';
 import { useResponsive } from '@/hooks/useResponsive';
 import { TimelineSection } from '@/screens/home/components/TimeLineSection';
+import { reportsApi } from '@/services';
+import type { ApiError } from '@/services/api/client';
+import { useAuthStore } from '@/store/authStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { parseReportSections } from '@/utils/reportParser';
 import {
@@ -28,8 +31,9 @@ import {
   subMonths,
 } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
@@ -44,7 +48,6 @@ function formatDisplayDate(date: Date): string {
   return format(date, 'yyyy년 M월 d일', { locale: ko });
 }
 
-const MOCK_REPORTS = getMockReports();
 const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
 function getCalendarDays(month: Date): (Date | null)[] {
@@ -68,14 +71,52 @@ export function ReportScreen() {
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
   const [reportSlideIndex, setReportSlideIndex] = useState(0);
+  const [reportText, setReportText] = useState<string | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [, setReportNotFound] = useState(false);
 
+  const accessToken = useAuthStore((s) => s.accessToken);
   const selectedKey = formatDateKey(selectedDate);
-  const reportData = MOCK_REPORTS[selectedKey];
   const calendarDays = useMemo(() => getCalendarDays(calendarMonth), [calendarMonth]);
+
+  const fetchReport = useCallback(async () => {
+    if (!accessToken) {
+      setReportText(null);
+      setReportLoading(false);
+      setReportNotFound(false);
+      return;
+    }
+    setReportLoading(true);
+    setReportNotFound(false);
+    try {
+      const res = await reportsApi.getReport(accessToken, selectedKey);
+      setReportText(res.report_text);
+    } catch (err) {
+      const apiErr = err as ApiError;
+      if (apiErr?.status === 404) {
+        setReportNotFound(true);
+        setReportText(null);
+      } else {
+        setReportText(null);
+      }
+    } finally {
+      setReportLoading(false);
+    }
+  }, [accessToken, selectedKey]);
+
+  useEffect(() => {
+    fetchReport();
+  }, [fetchReport]);
+
+  useEffect(() => {
+    setReportSlideIndex(0);
+  }, [selectedKey]);
+
   const reportSections = useMemo(
-    () => (reportData?.report ? parseReportSections(reportData.report) : []),
-    [reportData?.report]
+    () => (reportText ? parseReportSections(reportText) : []),
+    [reportText]
   );
+  const timelineEvents = reportText ? DEFAULT_TIMELINE_EVENTS : undefined;
 
   const goPrevSlide = () => {
     setReportSlideIndex((i) => Math.max(0, i - 1));
@@ -504,7 +545,17 @@ export function ReportScreen() {
         )}
 
         
-        {reportData?.report ? (
+        {reportLoading ? (
+          <View style={styles.reportEmpty}>
+            <View style={styles.reportCardLines}>
+              {[...Array(6)].map((_, i) => (
+                <View key={i} style={styles.reportCardLine} />
+              ))}
+            </View>
+            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginVertical: scale(16) }} />
+            <Text style={styles.reportEmptyText}>불러오는 중...</Text>
+          </View>
+        ) : reportText ? (
           reportSections.length > 0 ? (
             <View style={styles.reportSliderWrapper}>
               <View style={styles.reportSlideContainer}>
@@ -630,7 +681,7 @@ export function ReportScreen() {
         <View style={styles.timelineSectionWrapper}>
           <TimelineSection
             isFullyRegistered={isFullyRegistered}
-            events={reportData?.timelineEvents}
+            events={timelineEvents}
             showTimeCaption={false}
           />
         </View>
