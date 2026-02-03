@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import NotFoundError, ValidationError
 from app.domains.devices.model import Device
 from app.domains.users.model import User
+from app.domains.users.schema import UserNicknameUpdate
 
 
 async def delete_user(db: AsyncSession, *, user: User) -> None:
@@ -45,3 +46,22 @@ async def link_device(
 
     # await db.commit()
     return device.id, device.serial_no
+
+
+async def update_user_nickname(
+    db: AsyncSession,
+    *,
+    user: User,
+    payload: UserNicknameUpdate,
+) -> None:
+    if user is None:
+        raise NotFoundError("User not found")
+
+    nickname = (payload.nickname or "").strip()
+    if not nickname:
+        raise ValidationError("Nickname is required")
+    if len(nickname) > 50:
+        raise ValidationError("Nickname must be 50 characters or fewer")
+
+    user.nickname = nickname
+    await db.flush()

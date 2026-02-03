@@ -18,3 +18,7 @@ class UserMeResponse(BaseModel):
     name: str | None = None
     birth: date | None = None
     device_id: int | None = None
+
+
+class UserNicknameUpdate(BaseModel):
+    nickname: str = Field(..., max_length=50, min_length=1)

@@ -10,6 +10,7 @@ from app.domains.users.schema import (
     DeviceLinkRequest,
     DeviceLinkResponse,
     UserMeResponse,
+    UserNicknameUpdate,
 )
 
 router = APIRouter(prefix="/app/users", tags=["users"])
@@ -39,6 +40,19 @@ async def delete_me(
     회원 탈퇴
     """
     await service.delete_user(db, user=user)
+    return {"ok": True}
+
+
+@router.patch("/me")
+async def patch_me(
+    payload: UserNicknameUpdate,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    유저의 닉네임 변경
+    """
+    await service.update_user_nickname(db, user=user, payload=payload)
     return {"ok": True}
 
 
