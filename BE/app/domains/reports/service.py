@@ -13,6 +13,7 @@ KST = timezone(timedelta(hours=9))
 AI_DAILY_REPORT_PATH = "/api/v1/ai/reports/daily"
 
 
+# Report 조회
 async def get_report(db: AsyncSession, device_id: int, target_date: date | None):
     report = await repository.get_latest_report(
         db, device_id=device_id, target_date=target_date
@@ -25,11 +26,15 @@ async def get_report(db: AsyncSession, device_id: int, target_date: date | None)
 async def upsert_report(
     db: AsyncSession, *, user_id: int, device_id: int, payload: schema.ReportCreate
 ):
-    target_date = payload.date or datetime.now(tz=KST).date()
+    # 생성 원하는 일자 설정 (API 요청시 포함)
+    target_date = payload.date
+
+    # 기존 리포트 있는지 확인
     existing = await repository.get_latest_report(
         db, device_id=device_id, target_date=target_date
     )
 
+    # AI 서버 주소 확인 (현재 ENV로 하나, 추후 API로 설정)
     base_url = os.getenv("AI_BASE_URL")
     if not base_url:
         raise AppError("AI_BASE_URL is not configured")
@@ -42,7 +47,7 @@ async def upsert_report(
         "log_data": {},  # 실제 데이터 받는 순간 제일 먼저 수정 필요
         # ===========================================================
     }
-
+    # AI 서버 요청 및 상태 확인
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             response = await client.post(url, json=ai_payload)
@@ -57,11 +62,14 @@ async def upsert_report(
     except ValueError as exc:
         raise AppError("AI server returned invalid JSON") from exc
 
+    # AI 서버로부터 응답받은 데이터 저장
     report_text = data.get("report_text")
+
+    # 값 비면 저장 X
     if not isinstance(report_text, str) or not report_text.strip():
         raise AppError("AI server returned empty report text")
     report_text = report_text.strip()
-
+    # 타임스탬프 설정 (오늘 아니면 타깃 일자로 설정)
     today = datetime.now(tz=KST).date()
     ts = (
         datetime.now(tz=KST)
