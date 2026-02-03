@@ -83,3 +83,24 @@ class TTSResponse(BaseModel):
     mime_type: str = "audio/wav"
     sample_rate: Optional[int] = None
     engine: Optional[str] = None
+
+
+class ImageDescribeRequest(BaseModel):
+    device_id: str
+    s3_url: str
+
+
+class ImageDescribeStartResponse(BaseModel):
+    job_id: str
+    status: str
+    received_at: str
+
+
+class ImageDescribeJobResponse(BaseModel):
+    job_id: str
+    status: str
+    received_at: str
+    started_at: Optional[str] = None
+    responded_at: Optional[str] = None
+    result_text: Optional[str] = None
+    error: Optional[str] = None
