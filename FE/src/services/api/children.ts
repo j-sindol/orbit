@@ -39,3 +39,20 @@ export async function getChild(accessToken: string): Promise<ChildResponse> {
     },
   });
 }
+
+export interface ChildNotesUpdateRequest {
+  notes: string | null;
+}
+
+export async function updateChildNotes(
+  accessToken: string,
+  payload: ChildNotesUpdateRequest
+): Promise<ChildResponse> {
+  return apiRequest<ChildResponse>('/api/v1/app/children', {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ notes: payload.notes }),
+  });
+}

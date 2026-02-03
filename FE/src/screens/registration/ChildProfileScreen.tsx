@@ -52,6 +52,7 @@ export function ChildProfileScreen() {
   const [notesTags, setNotesTags] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUpdateSubmitting, setIsUpdateSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState('');
   const { accessToken, refreshTokens } = useAuthStore();
@@ -295,18 +296,45 @@ export function ChildProfileScreen() {
 
   const handleUpdateProfile = async () => {
     if (!storedProfile) return;
-    const updated: ChildProfile = {
-      ...storedProfile,
-      notes: notesTags.length > 0 ? notesTags : undefined,
-    };
-    useRegistrationStore.getState().setChildProfile(updated);
-    try {
-      await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA, JSON.stringify(updated));
-    } catch (error) {
-      console.error('아이 프로필 수정 저장 실패:', error);
+
+    let token = accessToken;
+    if (!token) {
+      const ok = await refreshTokens();
+      if (ok) token = useAuthStore.getState().accessToken;
     }
-    // 수정 반영 확인을 위해 메인(홈) 탭으로 이동
-    navigation.navigate(ROUTES.MAIN_TABS, { screen: ROUTES.HOME });
+    if (!token) {
+      setErrorMessage('로그인이 필요합니다.');
+      return;
+    }
+
+    const notesPayload = notesTags.length > 0 ? notesTags.join('\n') : null;
+
+    setIsUpdateSubmitting(true);
+    setErrorMessage('');
+    try {
+      const response = await childrenApi.updateChildNotes(token, { notes: notesPayload });
+
+      const updated: ChildProfile = {
+        ...storedProfile,
+        notes: response.notes ? response.notes.split('\n').filter(Boolean) : undefined,
+      };
+      useRegistrationStore.getState().setChildProfile(updated);
+      try {
+        await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA, JSON.stringify(updated));
+      } catch (error) {
+        console.error('아이 프로필 수정 로컬 저장 실패:', error);
+      }
+      navigation.navigate(ROUTES.MAIN_TABS, { screen: ROUTES.HOME });
+    } catch (error) {
+      const err = error as { status?: number; data?: { detail?: string } };
+      const message =
+        err?.data && typeof err.data === 'object' && 'detail' in err.data
+          ? String((err.data as { detail?: string }).detail)
+          : '특이사항 수정에 실패했습니다.';
+      setErrorMessage(message);
+    } finally {
+      setIsUpdateSubmitting(false);
+    }
   };
 
   function formatBirthDate(yyyymmdd: string): string {
@@ -486,8 +514,19 @@ export function ChildProfileScreen() {
                 </View>
 
                 <View style={styles.buttonContainer}>
-                  <Button title="아이 프로필 수정" onPress={handleUpdateProfile} variant="primary" />
+                  <Button
+                    title={isUpdateSubmitting ? '저장 중...' : '아이 프로필 수정'}
+                    onPress={handleUpdateProfile}
+                    variant="primary"
+                    disabled={isUpdateSubmitting}
+                    loading={isUpdateSubmitting}
+                  />
                 </View>
+                {!!errorMessage && (
+                  <Text style={styles.errorText} fontWeight="regular">
+                    {errorMessage}
+                  </Text>
+                )}
               </>
             ) : (
               <>
