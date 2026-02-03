@@ -47,7 +47,10 @@ export function DailyReportSection({
     () =>
       createResponsiveStyles(
         {
-          container: [mb(verticalScale(SIZES.spacing.xl))],
+          container: [
+            mb(verticalScale(SIZES.spacing.xl)),
+            { marginTop: verticalScale(SIZES.spacing.md) },
+          ],
           sectionTitle: [
             fontSize(fontScale(SIZES.fontSize.large)),
             { color: COLORS.text },
@@ -211,8 +214,9 @@ export function DailyReportSection({
             {
               backgroundColor: COLORS.primary,
               borderRadius: scale(SIZES.borderRadius.lg),
-              paddingVertical: scale(SIZES.spacing.md),
+              paddingVertical: verticalScale(SIZES.spacing.lg),
               paddingHorizontal: scale(SIZES.spacing.xl),
+              minHeight: verticalScale(140),
               alignItems: 'center' as const,
               justifyContent: 'center' as const,
             },
@@ -237,6 +241,13 @@ export function DailyReportSection({
             { marginTop: scale(SIZES.spacing.sm) },
           ],
           loadingContainer: [center, py(scale(SIZES.spacing.xl))],
+          recreateText: [
+            fontSize(fontScale(SIZES.fontSize.small)),
+            { color: '#9CA3AF', textAlign: 'right' as const },
+          ],
+          recreateRow: [
+            { flexDirection: 'row' as const, alignItems: 'center' as const, gap: scale(6) },
+          ],
         },
         { scale, verticalScale, fontScale }
       ),
@@ -249,7 +260,7 @@ export function DailyReportSection({
         오늘의 탐사 일지
       </Text>
 
-      {isFullyRegistered && (
+      {isFullyRegistered && report && !isLoading && (
         <View style={styles.imageBlock}>
           <View style={styles.imagePlaceholder}>
             <Ionicons name="image-outline" size={scale(36)} color={COLORS.secondary} />
@@ -271,7 +282,7 @@ export function DailyReportSection({
             onPress={onGenerate}
             activeOpacity={0.7}
           >
-            <Text style={styles.generateButtonText}>탐사 리포트 생성</Text>
+            <Text style={styles.generateButtonText}>🚀{'  '}탐사 리포트 생성</Text>
           </TouchableOpacity>
         </View>
       ) : isLoading ? (
@@ -376,6 +387,16 @@ export function DailyReportSection({
               />
             </TouchableOpacity>
           </View>
+          <TouchableOpacity
+            onPress={onGenerate}
+            activeOpacity={0.7}
+            style={{ alignSelf: 'flex-end', marginTop: scale(SIZES.spacing.sm) }}
+          >
+                        <View style={styles.recreateRow}>
+              <Ionicons name="refresh" size={scale(14)} color="#9CA3AF" />
+              <Text style={styles.recreateText}>리포트 재생성</Text>
+            </View>
+          </TouchableOpacity>
         </View>
       ) : (
         <View style={styles.reportArea}>
@@ -391,11 +412,21 @@ export function DailyReportSection({
               </View>
               <View style={styles.contentScroll}>
                 <View style={styles.contentInner}>
-                  <Text style={styles.contentText}>{report}</Text>
+                <Text style={styles.contentText}>{report}</Text>
                 </View>
               </View>
             </View>
           </View>
+          <TouchableOpacity
+            onPress={onGenerate}
+            activeOpacity={0.7}
+            style={{ alignSelf: 'flex-end', marginTop: scale(SIZES.spacing.sm) }}
+          >
+                        <View style={styles.recreateRow}>
+              <Ionicons name="refresh" size={scale(14)} color="#9CA3AF" />
+              <Text style={styles.recreateText}>리포트 재생성</Text>
+            </View>
+          </TouchableOpacity>
         </View>
       )}
     </View>
