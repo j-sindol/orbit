@@ -40,11 +40,9 @@ export function HomeScreen({
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
   const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState, syncDeviceRegisteredFromServer } = useRegistrationStore();
-  const todayKey = formatDateKey(new Date());
-  const todayMockReport = getMockReports()[todayKey]?.report ?? null;
   const [dailyReport, setDailyReport] = useState<string | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
-  const reportToShow = dailyReport ?? todayMockReport;
+  const reportToShow = dailyReport;
 
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
 
@@ -101,7 +99,7 @@ export function HomeScreen({
 
     try {
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      setDailyReport(getMockReports()[formatDateKey(new Date())].report);
+      setDailyReport(getMockReports()[formatDateKey(new Date())]?.report ?? null);
     } catch (error) {
       console.error('리포트 생성 실패:', error);
     } finally {
@@ -143,8 +141,16 @@ export function HomeScreen({
           report={reportToShow}
           onGenerate={handleCreateDailyReport}
         />
+        
 
-        <TimelineSection isFullyRegistered={isFullyRegistered} />
+        <TimelineSection
+  isFullyRegistered={isFullyRegistered}
+  events={
+    reportToShow
+      ? getMockReports()[formatDateKey(new Date())]?.timelineEvents ?? []
+      : undefined
+  }
+/>
       </ScrollView>
     </View>
   );
