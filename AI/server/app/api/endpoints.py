@@ -1,5 +1,6 @@
 import json
 
+from app.api.image_endpoints import router as image_router
 from app.api.reports import router as reports_router
 from app.api.schemas import (
     ChatRequest,
@@ -16,6 +17,7 @@ from fastapi.responses import StreamingResponse
 
 router = APIRouter()
 router.include_router(reports_router)
+router.include_router(image_router)
 
 
 def get_stt_service(request: Request) -> STTHandler:

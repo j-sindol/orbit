@@ -182,3 +182,9 @@ test/
 test_stt_sample.py
 config.yaml
 vendor/
+daily.md
+history.md
+multi.md
+image_captioning.md
+image_describe_api_test.py
+ltm_smoke_test.py
