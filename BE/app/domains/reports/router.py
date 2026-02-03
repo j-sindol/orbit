@@ -24,7 +24,7 @@ async def create_report(
     """
     if current_user.device_id is None:
         raise AuthenticationError("Not authorized for this device.")
-    return await service.create_report(
+    return await service.upsert_report(
         db,
         user_id=current_user.id,
         device_id=current_user.device_id,
