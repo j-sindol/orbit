@@ -32,6 +32,23 @@ export async function getMe(accessToken: string): Promise<UserMeResponse> {
   });
 }
 
+export interface UserNicknameUpdateRequest {
+  nickname: string;
+}
+
+export async function updateMe(
+  accessToken: string,
+  payload: UserNicknameUpdateRequest
+): Promise<{ ok: boolean }> {
+  return apiRequest<{ ok: boolean }>('/api/v1/app/users/me', {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ nickname: payload.nickname }),
+  });
+}
+
 export async function linkDevice(accessToken: string, serialNo: string): Promise<DeviceLinkResponse> {
   return apiRequest<DeviceLinkResponse>('/api/v1/app/users/device', {
     method: 'POST',
