@@ -1,7 +1,8 @@
 import { Text } from '@/components/common';
 import { COLORS, ROUTES, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
-import { resetToLogin } from '@/navigation';
+import { resetToLogin } from '@/navigation/rootNavigation';
+import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import {
   bgBackground,
@@ -35,6 +36,10 @@ export function SettingsScreen() {
   const { scale, verticalScale, fontScale } = useResponsive();
 
   const [confirmModal, setConfirmModal] = useState<ConfirmType>(null);
+
+  const { deviceInfo, syncChildProfileFromServer } = useRegistrationStore();
+  const accessToken = useAuthStore((s) => s.accessToken);
+  const refreshTokens = useAuthStore((s) => s.refreshTokens);
 
   const styles = createResponsiveStyles(
     {
@@ -220,8 +225,11 @@ export function SettingsScreen() {
     closeModal();
 
     try {
+      if (action === 'logout') {
+        await useAuthStore.getState().logout();
+      }
       if (action === 'withdrawal') {
-        await useRegistrationStore.getState().resetRegistrationState();
+        await useAuthStore.getState().withdraw();
       }
     } catch (e) {
       console.error(action === 'logout' ? '로그아웃 처리 실패' : '회원탈퇴 처리 실패', e);
@@ -235,7 +243,17 @@ export function SettingsScreen() {
     );
   };
 
-  const handleChildProfile = () => {
+  const handleChildProfile = async () => {
+    let token = accessToken;
+    if (!token) {
+      const ok = await refreshTokens();
+      if (ok) token = useAuthStore.getState().accessToken;
+    }
+    if (token) {
+      try {
+        await syncChildProfileFromServer(token);
+      } catch (_) {}
+    }
     navigation.navigate(ROUTES.CHILD_PROFILE as never);
   };
 
@@ -301,19 +319,19 @@ export function SettingsScreen() {
           <View style={styles.robotColumn}>
             <View style={styles.robotColumnInner}>
               <Text style={styles.robotLabel}>시리얼 넘버</Text>
-              <Text style={styles.robotValue}>A304-DEV-0001</Text>
+              <Text style={styles.robotValue}>{deviceInfo?.serial_no ?? '-'}</Text>
             </View>
           </View>
           <View style={styles.robotColumn}>
             <View style={styles.robotColumnInner}>
               <Text style={styles.robotLabel}>이름</Text>
-              <Text style={styles.robotValue}>OrbitCare-V1</Text>
+              <Text style={styles.robotValue}>{deviceInfo?.model_name ?? '-'}</Text>
             </View>
           </View>
           <View style={styles.robotColumn}>
             <View style={styles.robotColumnInner}>
               <Text style={styles.robotLabel}>버전</Text>
-              <Text style={styles.robotValue}>v1.0</Text>
+              <Text style={styles.robotValue}>{deviceInfo?.firmware_version ?? '-'}</Text>
             </View>
           </View>
         </View>

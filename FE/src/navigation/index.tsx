@@ -1,31 +1,37 @@
-import { ROUTES } from '@/constants';
-import {
-    ChildProfileScreen,
-    DeviceRegistrationScreen,
-    LoginScreen,
-    MyPageScreen,
-    PasswordReconfirmScreen,
-    RegisterScreen,
-} from '@/screens';
+import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
-import React from 'react';
 import { navigationRef } from './rootNavigation';
-import { MainTabNavigator } from './stacks/MainTabNavigator';
 import type { RootStackParamList } from './types';
+import { MainTabNavigator } from './stacks/MainTabNavigator';
+import { 
+  LoginScreen, 
+  RegisterScreen,
+  DeviceRegistrationScreen,
+  ChildProfileScreen,
+  MyPageScreen,
+  PasswordReconfirmScreen,
+} from '@/screens';
+import { ROUTES } from '@/constants';
+import { useAuthStore } from '@/store';
 
 const Stack = createStackNavigator<RootStackParamList>();
 
 export { resetToLogin } from './rootNavigation';
 
 export function AppNavigator() {
+  const { isAuthenticated, hasHydrated } = useAuthStore();
+  if (!hasHydrated) {
+    return null;
+  }
   return (
     <NavigationContainer ref={navigationRef}>
+
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
         }}
-        initialRouteName={ROUTES.LOGIN}
+        initialRouteName={isAuthenticated ? 'MainTabs' : ROUTES.LOGIN}
       >
         <Stack.Screen name={ROUTES.LOGIN} component={LoginScreen} />
         <Stack.Screen name={ROUTES.REGISTER} component={RegisterScreen} />

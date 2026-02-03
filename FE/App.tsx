@@ -1,6 +1,7 @@
 import { COLORS } from '@/constants';
 import { AppNavigator } from '@/navigation';
 import { SplashScreen } from '@/screens';
+import { useAuthStore } from '@/store';
 import { useFonts } from 'expo-font';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -9,6 +10,21 @@ import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const WEB_APP_MAX_WIDTH = 428;
+
+// Pretendard (로컬 OTF — expo-font가 웹/네이티브에서 안정적으로 적용)
+function getPretendardFonts(): Record<string, unknown> {
+  return {
+    'Pretendard-Thin': require('@/assets/fonts/Pretendard-Thin.otf'),
+    'Pretendard-ExtraLight': require('@/assets/fonts/Pretendard-ExtraLight.otf'),
+    'Pretendard-Light': require('@/assets/fonts/Pretendard-Light.otf'),
+    'Pretendard-Regular': require('@/assets/fonts/Pretendard-Regular.otf'),
+    'Pretendard-Medium': require('@/assets/fonts/Pretendard-Medium.otf'),
+    'Pretendard-SemiBold': require('@/assets/fonts/Pretendard-SemiBold.otf'),
+    'Pretendard-Bold': require('@/assets/fonts/Pretendard-Bold.otf'),
+    'Pretendard-ExtraBold': require('@/assets/fonts/Pretendard-ExtraBold.otf'),
+    'Pretendard-Black': require('@/assets/fonts/Pretendard-Black.otf'),
+  };
+}
 
 // 손글씨 폰트는 패키지 미설치/로드 실패 시 앱이 멈추지 않도록 선택적 로드
 function getHandwritingFonts(): Record<string, unknown> {
@@ -26,14 +42,17 @@ function getHandwritingFonts(): Record<string, unknown> {
   return out;
 }
 
-// 탐사 일지용 GangwonEduSaeeum (로컬 assets/fonts에 .otf 추가 시 적용)
+// 탐사 일지용 GangwonEduSaeeum (웹: CDN woff 사용 시 OTS 에러 회피, 네이티브: 로컬 TTF)
+const GANGWON_CDN_URL =
+  'https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduSaeeum_OTFMediumA.woff';
+
 function getGangwonFont(): Record<string, unknown> {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires -- 선택적 폰트
-    return { GangwonEduSaeeum: require('@/assets/fonts/GangwonEduSaeeum_OTFMediumA.otf') };
-  } catch {
-    return { GangwonEduSaeeum: { uri: 'https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2201-2@1.0/GangwonEduSaeeum_OTFMediumA.otf' } };
+  if (Platform.OS === 'web') {
+    return {};
   }
+  return {
+    GangwonEduSaeeum: require('@/assets/fonts/GangwonEduSaeeum_OTFMediumA.ttf'),
+  };
 }
 
 // 앱이 준비될 때까지 스플래시 화면 유지
@@ -41,18 +60,10 @@ ExpoSplashScreen.preventAutoHideAsync();
 
 export default function App() {
   const { width: windowWidth } = useWindowDimensions();
+  const { hydrate } = useAuthStore();
   const [fontsLoaded, fontError] = useFonts({
-    'Pretendard-Thin': require('@/assets/fonts/Pretendard-Thin.otf'),
-    'Pretendard-ExtraLight': require('@/assets/fonts/Pretendard-ExtraLight.otf'),
-    'Pretendard-Light': require('@/assets/fonts/Pretendard-Light.otf'),
-    'Pretendard-Regular': require('@/assets/fonts/Pretendard-Regular.otf'),
-    'Pretendard-Medium': require('@/assets/fonts/Pretendard-Medium.otf'),
-    'Pretendard-SemiBold': require('@/assets/fonts/Pretendard-SemiBold.otf'),
-    'Pretendard-Bold': require('@/assets/fonts/Pretendard-Bold.otf'),
-    'Pretendard-ExtraBold': require('@/assets/fonts/Pretendard-ExtraBold.otf'),
-    'Pretendard-Black': require('@/assets/fonts/Pretendard-Black.otf'),
+    ...getPretendardFonts(),
     ...getHandwritingFonts(),
-    // 탐사 일지용 강원교육새움 (로컬 파일 없으면 미적용, assets/fonts에 .otf 추가 시 require로 교체)
     ...getGangwonFont(),
   });
 
@@ -71,8 +82,18 @@ export default function App() {
           // 최소 스플래시 표시 시간
           await new Promise(resolve => setTimeout(resolve, 2000));
 
-          // 웹 환경에서 폰트가 완전히 로드될 때까지 추가 대기
+          // 웹 환경: GangwonEduSaeeum CDN woff 로드 (로컬 OTF/TTF는 OTS 에러 발생)
           if (Platform.OS === 'web' && typeof document !== 'undefined') {
+            try {
+              const gangwonFace = new FontFace(
+                'GangwonEduSaeeum',
+                `url(${GANGWON_CDN_URL}) format('woff')`
+              );
+              (document.fonts as unknown as { add: (f: FontFace) => void }).add(gangwonFace);
+              await gangwonFace.load();
+            } catch (e) {
+              console.warn('GangwonEduSaeeum CDN load failed:', e);
+            }
             try {
               await document.fonts.ready;
               await new Promise(resolve => setTimeout(resolve, 300));
@@ -83,6 +104,7 @@ export default function App() {
             await new Promise(resolve => setTimeout(resolve, 100));
           }
 
+          await hydrate();
           if (!cancelled) setIsReady(true);
         }
       } catch (e) {
@@ -102,7 +124,7 @@ export default function App() {
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [fontsLoaded]);
+  }, [fontsLoaded, hydrate]);
 
   const onLayoutRootView = useCallback(async () => {
     if (isReady) {
@@ -114,8 +136,8 @@ export default function App() {
     }
   }, [isReady]);
 
-  // 폰트 로딩 중이거나 준비가 안 됐으면 스플래시 (실패/타임아웃 시에는 앱 표시)
-  const canShowApp = (fontsLoaded && isReady) || fontError;
+  // 폰트 로딩 중이거나 준비가 안 됐으면 스플래시 (타임아웃/폰트 실패 시 isReady만으로도 앱 표시)
+  const canShowApp = (fontsLoaded && isReady) || fontError || isReady;
   if (!canShowApp) {
     return (
       <View style={styles.container}>

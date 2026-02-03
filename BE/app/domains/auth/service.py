@@ -83,7 +83,7 @@ async def login(
         access = create_access_token(sub=str(user.id))
         refresh_raw = create_refresh_token_raw()
         refresh_hash = hash_refresh_token(refresh_raw)
-
+        
         await auth_repo.create_refresh_token_row(
             db,
             user_id=user.id,

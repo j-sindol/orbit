@@ -1,6 +1,8 @@
 import { ROUTES, SIZES } from '@/constants';
+import { formatDateKey, getMockReports } from '@/data/mockReports';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
+import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { bgBackground, createResponsiveStyles, flex1, px } from '@/utils/styles';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -8,7 +10,6 @@ import type { StackNavigationProp } from '@react-navigation/stack';
 import React, { useCallback, useState } from 'react';
 import { Platform, ScrollView, StatusBar, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatDateKey, getMockReports } from '@/data/mockReports';
 import { ChildProfileCard } from './components/ChildProfileCard';
 import { DailyReportSection } from './components/DailyReportSection';
 import { DeviceStatusCard } from './components/DeviceStatusCard';
@@ -33,11 +34,12 @@ export function HomeScreen({
   onProfileRegister,
 }: HomeScreenProps) {
 
+  const { nickname: storedNickname, refreshTokens } = useAuthStore();
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
-  const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState } = useRegistrationStore();
+  const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState, syncDeviceRegisteredFromServer } = useRegistrationStore();
   const todayKey = formatDateKey(new Date());
   const todayMockReport = getMockReports()[todayKey]?.report ?? null;
   const [dailyReport, setDailyReport] = useState<string | null>(null);
@@ -48,8 +50,21 @@ export function HomeScreen({
 
   useFocusEffect(
     useCallback(() => {
-      initializeRegistrationState();
-    }, [initializeRegistrationState])
+      let cancelled = false;
+      async function run() {
+        initializeRegistrationState();
+        await refreshTokens();
+        if (cancelled) return;
+        const token = useAuthStore.getState().accessToken;
+        if (token) {
+          syncDeviceRegisteredFromServer(token);
+        }
+      }
+      run();
+      return () => {
+        cancelled = true;
+      };
+    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, refreshTokens])
   );
 
   const styles = createResponsiveStyles(
@@ -98,7 +113,7 @@ export function HomeScreen({
     <View style={[styles.container, { paddingTop: topInset, paddingLeft: insets.left, paddingRight: insets.right}]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <HomeHeader
-          nickname={nickname}
+          nickname={storedNickname || nickname}
           hasDevice={deviceRegistered}
           hasChildProfile={childProfileRegistered}
         />
