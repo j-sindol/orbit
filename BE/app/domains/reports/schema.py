@@ -1,4 +1,10 @@
+from datetime import date as dt_date
+
 from pydantic import BaseModel
+
+
+class ReportCreate(BaseModel):
+    date: dt_date | None = None
 
 
 class ReportRead(BaseModel):
