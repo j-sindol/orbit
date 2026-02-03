@@ -83,6 +83,27 @@ class LLMHandler:
         )
         return response.text
 
+    async def embed_text(
+        self,
+        text: str,
+        *,
+        embedding_model: str = "gemini-embedding-001",
+    ) -> List[float]:
+        if self.model is None:
+            raise RuntimeError("LLM client is not initialized")
+
+        response = self.model.models.embed_content(
+            model=embedding_model,
+            contents=text,
+        )
+
+        embedding = getattr(response, "embedding", None)
+        values = getattr(embedding, "values", None)
+        if not isinstance(values, list) or not values:
+            raise RuntimeError("Empty embedding")
+
+        return [float(x) for x in values]
+
     def generate_response_stream(
         self,
         text: str,

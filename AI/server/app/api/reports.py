@@ -23,8 +23,12 @@ async def create_daily_report(
         log_data=payload.log_data,
     )
 
+    received_at = datetime.now(timezone.utc).isoformat()
+    responded_at = datetime.now(timezone.utc).isoformat()
+
     return DailyReportResponse(
-        request_id=payload.request_id,
+        received_at=received_at,
+        responded_at=responded_at,
         user_id=payload.user_id,
         date=payload.date,
         report_text=report_text,

@@ -170,6 +170,9 @@ poetry.toml
 # ruff
 .ruff_cache/
 
+# runtime cache
+.cache/
+
 # LSP config files
 pyrightconfig.json
 
@@ -182,3 +185,7 @@ test/
 test_stt_sample.py
 config.yaml
 vendor/
+daily.md
+history.md
+multi.md
+ltm_smoke_test.py
