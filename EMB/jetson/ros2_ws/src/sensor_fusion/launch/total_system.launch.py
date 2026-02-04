@@ -9,11 +9,13 @@ def generate_launch_description():
     lidar_pkg = get_package_share_directory('lidar_preprocessor')
     fusion_pkg = get_package_share_directory('sensor_fusion')
     ydlidar_pkg = get_package_share_directory('ydlidar_ros2_driver')
+    capture_pkg = get_package_share_directory('robot_vision_uploader')
 
     vision_config = os.path.join(vision_pkg, 'config', 'vision_config.yaml')
     lidar_config = os.path.join(lidar_pkg, 'config', 'params.yaml')
     ydlidar_config = os.path.join(ydlidar_pkg, 'params', 'ydlidar.yaml')
     fusion_config = os.path.join(fusion_pkg, 'config', 'fusion_params.yaml')
+    capture_config = os.path.join(capture_pkg, 'config', 'params.yaml')
 
     return LaunchDescription([
         # === [1. VISION SYSTEM] ===
@@ -83,18 +85,21 @@ def generate_launch_description():
 
         Node(
             package='sensor_fusion',
-            executable='visualizer_node',
-            name='fusion_visualizer',
-            parameters=[fusion_config],
-            output='screen'
-        ),
-
-        Node(
-            package='sensor_fusion',
             executable='mqtt_bridge_node',
             name='mqtt_bridge',
             output='screen',
             emulate_tty=True
         ),
+
+        # === [4. IMAGE_SEND & CAPTURE] ===
+        # 카메라 영상 캠처 및 서버 전송
+        Node(
+            package='robot_vision_uploader',
+            executable='capture_node',
+            name='capture_node',
+            output='screen',
+            emulate_tty=True,
+            parameters=[capture_config],
+        )
 
     ])

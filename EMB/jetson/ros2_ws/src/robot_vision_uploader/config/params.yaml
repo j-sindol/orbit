@@ -1,0 +1,4 @@
+capture_node:
+  ros__parameters:
+    # capture trigger sec
+    capture_interval: 1800.0

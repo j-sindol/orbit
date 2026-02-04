@@ -1,4 +1,6 @@
 from setuptools import find_packages, setup
+import os
+from glob import glob
 
 package_name = 'robot_vision_uploader'
 
@@ -10,6 +12,7 @@ setup(
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        (os.path.join('share', package_name, 'config'), glob('config/*.yaml')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -25,7 +28,6 @@ setup(
     entry_points={
         'console_scripts': [
             'capture_node = robot_vision_uploader.capture_node:main',
-            's3_mqtt_node = robot_vision_uploader.s3_mqtt_node:main',
         ],
     },
 )

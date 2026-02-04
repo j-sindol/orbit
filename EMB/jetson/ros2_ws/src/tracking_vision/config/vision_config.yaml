@@ -5,7 +5,7 @@ tracking_node:
     tracker_config: "botsort.yaml"      # BoT-SORT 설정
     camera_index: 0
     target_classes: [0]
-    conf_threshold: 0.7                 # 검출 임계값 (너무 낮으면 오검출, 높으면 놓침)
+    conf_threshold: 0.6                 # 검출 임계값 (너무 낮으면 오검출, 높으면 놓침)
     iou_threshold: 0.45                 # 박스 중복 제거 기준
     track_high_thresh: 0.3              # 이 값이 낮아야 아이를 끝까지 물고 감
     track_buffer: 150                   # 가려져도 유지하는 프레임 수 x 27 (fps) 초
