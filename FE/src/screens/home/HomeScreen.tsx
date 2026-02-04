@@ -1,4 +1,5 @@
 import { ROUTES, SIZES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { formatDateKey, getMockReports } from '@/data/mockReports';
 import { useDeviceStatusSSE } from '@/hooks/index';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -6,7 +7,7 @@ import type { RootStackParamList } from '@/navigation/types';
 import { reportsApi } from '@/services';
 import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
-import { bgBackground, createResponsiveStyles, flex1, px } from '@/utils/styles';
+import { createResponsiveStyles, flex1, px } from '@/utils/styles';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import React, { useCallback, useState } from 'react';
@@ -36,7 +37,7 @@ export function HomeScreen({
   onProfileRegister,
 }: HomeScreenProps) {
 
-  const { nickname: storedNickname, refreshTokens, accessToken } = useAuthStore();
+  const { nickname: storedNickname, refreshTokens } = useAuthStore();
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
@@ -45,6 +46,7 @@ export function HomeScreen({
   const [dailyReport, setDailyReport] = useState<string | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const reportToShow = dailyReport;
+  const { theme } = useTheme();
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
 
   useDeviceStatusSSE(accessToken);
@@ -78,7 +80,7 @@ export function HomeScreen({
 
   const styles = createResponsiveStyles(
     {
-      container: [flex1, bgBackground],
+      container: [flex1, { backgroundColor: theme.background }],
       scrollContent: [
         px(scale(SIZES.spacing.lg)),
         { paddingTop: verticalScale(SIZES.spacing.lg), paddingBottom: scale(100) },

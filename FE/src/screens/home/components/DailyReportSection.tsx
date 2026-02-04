@@ -1,5 +1,6 @@
 import { Text } from '@/components/common';
-import { COLORS, FONTS, SIZES } from '@/constants';
+import { FONTS, SIZES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import { parseReportSections } from '@/utils/reportParser';
 import {
@@ -11,12 +12,14 @@ import {
   py,
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SectionTitle } from './SectionTitle';
 
 interface DailyReportSectionProps {
   isFullyRegistered: boolean;
@@ -32,6 +35,7 @@ export function DailyReportSection({
   onGenerate,
 }: DailyReportSectionProps) {
   const { scale, verticalScale, fontScale } = useResponsive();
+  const { theme } = useTheme();
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const reportSections = useMemo(() => parseReportSections(report ?? ''), [report]);
@@ -51,21 +55,16 @@ export function DailyReportSection({
             mb(verticalScale(SIZES.spacing.xl)),
             { marginTop: verticalScale(SIZES.spacing.md) },
           ],
-          sectionTitle: [
-            fontSize(fontScale(SIZES.fontSize.large)),
-            { color: COLORS.text },
-            mb(scale(SIZES.spacing.md)),
-          ],
           imageBlock: [
             {
               width: '100%',
               aspectRatio: 16 / 9,
-              backgroundColor: COLORS.accent,
+              backgroundColor: theme.backgroundCard,
               borderRadius: scale(SIZES.borderRadius.lg),
               overflow: 'hidden' as const,
               marginBottom: scale(SIZES.spacing.lg),
               borderWidth: 2,
-              borderColor: COLORS.moreAccent,
+              borderColor: theme.cardBorder,
             },
             cardShadow,
           ],
@@ -81,7 +80,7 @@ export function DailyReportSection({
           ],
           imagePlaceholderText: [
             fontSize(fontScale(SIZES.fontSize.small)),
-            { color: COLORS.secondary },
+            { color: theme.textSecondary },
           ],
           reportArea: [mb(scale(SIZES.spacing.md))],
           sliderWrapper: {
@@ -105,15 +104,16 @@ export function DailyReportSection({
           },
           card: [
             {
-              backgroundColor: '#FFFFFF',
+              backgroundColor: theme.backgroundCard,
               borderRadius: scale(20),
               padding: scale(SIZES.spacing.md),
               paddingLeft: scale(44),
               paddingRight: scale(44),
               minHeight: scale(200),
               borderWidth: 3,
-              borderColor: COLORS.moreAccent,
+              borderColor: theme.cardBorder,
               overflow: 'hidden' as const,
+              flexDirection: 'column' as const, 
             },
             cardShadow,
           ],
@@ -128,7 +128,7 @@ export function DailyReportSection({
           line: {
             height: verticalScale(26),
             borderBottomWidth: 1,
-            borderBottomColor: '#9CA3AF',
+            borderBottomColor: theme.textMuted,
           },
           decorationIcon: {
             position: 'absolute' as const,
@@ -148,10 +148,10 @@ export function DailyReportSection({
             zIndex: 10,
           },
           headerTitle: [
-            fontSize(fontScale(SIZES.fontSize.large)),
+            fontSize(fontScale(SIZES.fontSize.xlarge)),
             {
               fontFamily: FONTS.reportHandwriting,
-              color: '#92400E',
+              color: theme.accentBlue,
               fontWeight: 'bold' as const,
               textAlign: 'center' as const,
             },
@@ -159,14 +159,16 @@ export function DailyReportSection({
           underline: {
             width: scale(60),
             height: 3,
-            backgroundColor: COLORS.moreAccent,
+            backgroundColor: theme.sectionTitleBar,
             borderRadius: 2,
             marginTop: scale(6),
           },
           contentScroll: {
             zIndex: 10,
+            flex: 1,
           },
           contentInner: {
+            paddingTop: scale(SIZES.spacing.md),
             paddingBottom: scale(SIZES.spacing.sm),
           },
           lineContainer: {
@@ -175,19 +177,19 @@ export function DailyReportSection({
             marginBottom: scale(6),
           },
           contentText: [
-            fontSize(fontScale(SIZES.fontSize.large)),
+            fontSize(fontScale(SIZES.fontSize.xlarge)),
             {
               fontFamily: FONTS.reportHandwriting,
-              color: '#374151',
+              color: theme.text,
               lineHeight: fontScale(SIZES.fontSize.large) * 1.4,
               flex: 1,
             },
           ],
           bullet: [
-            fontSize(fontScale(SIZES.fontSize.large)),
+            fontSize(fontScale(SIZES.fontSize.xlarge)),
             {
               fontFamily: FONTS.reportHandwriting,
-              color: COLORS.primary,
+              color: theme.primary,
               marginRight: scale(6),
               lineHeight: fontScale(SIZES.fontSize.large) * 1.4,
             },
@@ -197,53 +199,69 @@ export function DailyReportSection({
             justifyContent: 'center' as const,
             alignItems: 'center' as const,
             gap: scale(8),
-            marginTop: scale(SIZES.spacing.sm),
+            marginTop: 'auto' as const,
             zIndex: 10,
           },
           dot: {
             width: scale(10),
             height: scale(10),
             borderRadius: scale(5),
-            backgroundColor: COLORS.moreAccent,
+            backgroundColor: theme.sectionTitleBar,
           },
           dotActive: {
-            backgroundColor: COLORS.primary,
+            backgroundColor: theme.primary,
             width: scale(28),
           },
           generateButton: [
             {
-              backgroundColor: COLORS.primary,
-              borderRadius: scale(SIZES.borderRadius.lg),
+              borderRadius: scale(40),
+              borderWidth: 4,
+              borderColor: theme.reportCtaBorder,
+              height: verticalScale(176),
               paddingVertical: verticalScale(SIZES.spacing.lg),
               paddingHorizontal: scale(SIZES.spacing.xl),
-              minHeight: verticalScale(140),
               alignItems: 'center' as const,
               justifyContent: 'center' as const,
+              overflow: 'hidden' as const,
+              shadowColor: theme.text,
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.2,
+              shadowRadius: 8,
+              elevation: 8,
             },
-            cardShadow,
+          ],
+          generateButtonInner: [
+            center,
+            {
+              width: scale(64),
+              height: scale(64),
+              borderRadius: scale(32),
+              backgroundColor: theme.primary + '33',
+              marginBottom: scale(16),
+            },
           ],
           generateButtonText: [
-            fontSize(fontScale(SIZES.fontSize.medium)),
-            { color: COLORS.background, fontWeight: '600' as const },
+            fontSize(fontScale(20)),
+            { color: '#FFFFFF', fontWeight: 'bold' as const },
           ],
           lockedOverlay: [
             center,
             py(scale(SIZES.spacing.xl)),
             {
-              backgroundColor: COLORS.secondary + '10',
+              backgroundColor: theme.textSecondary + '15',
               borderRadius: scale(SIZES.borderRadius.lg),
               marginTop: scale(SIZES.spacing.md),
             },
           ],
           lockedText: [
             fontSize(fontScale(SIZES.fontSize.medium)),
-            { color: COLORS.secondary, textAlign: 'center' as const },
+            { color: theme.textSecondary, textAlign: 'center' as const },
             { marginTop: scale(SIZES.spacing.sm) },
           ],
           loadingContainer: [center, py(scale(SIZES.spacing.xl))],
           recreateText: [
             fontSize(fontScale(SIZES.fontSize.small)),
-            { color: '#9CA3AF', textAlign: 'right' as const },
+            { color: theme.textMuted, textAlign: 'right' as const },
           ],
           recreateRow: [
             { flexDirection: 'row' as const, alignItems: 'center' as const, gap: scale(6) },
@@ -251,19 +269,17 @@ export function DailyReportSection({
         },
         { scale, verticalScale, fontScale }
       ),
-    [scale, verticalScale, fontScale]
+    [scale, verticalScale, fontScale, theme]
   );
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle} fontWeight="bold">
-        오늘의 탐사 일지
-      </Text>
+      <SectionTitle title="오늘의 탐사 일지" />
 
       {isFullyRegistered && report && !isLoading && (
         <View style={styles.imageBlock}>
           <View style={styles.imagePlaceholder}>
-            <Ionicons name="image-outline" size={scale(36)} color={COLORS.secondary} />
+            <Ionicons name="image-outline" size={scale(36)} color={theme.textSecondary} />
             <Text style={[styles.imagePlaceholderText, { marginTop: scale(6) }]}>
               대표 이미지
             </Text>
@@ -273,22 +289,32 @@ export function DailyReportSection({
 
       {!isFullyRegistered ? (
         <View style={styles.lockedOverlay}>
-          <Ionicons name="lock-closed" size={scale(24)} color={COLORS.secondary} />
+          <Ionicons name="lock-closed" size={scale(24)} color={theme.textSecondary} />
         </View>
       ) : !report ? (
         <View style={styles.reportArea}>
           <TouchableOpacity
-            style={styles.generateButton}
             onPress={onGenerate}
-            activeOpacity={0.7}
+            activeOpacity={0.98}
+            style={{ borderRadius: scale(40), overflow: 'hidden' as const }}
           >
-            <Text style={styles.generateButtonText}>🚀{'  '}탐사 리포트 생성</Text>
+            <LinearGradient
+              colors={[theme.reportCtaGradientStart, theme.reportCtaGradientEnd]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.generateButton}
+            >
+              <View style={styles.generateButtonInner}>
+                <Ionicons name="rocket" size={scale(36)} color={theme.primary} />
+              </View>
+              <Text style={styles.generateButtonText}>탐사 리포트 생성</Text>
+            </LinearGradient>
           </TouchableOpacity>
         </View>
       ) : isLoading ? (
         <View style={[styles.reportArea, styles.loadingContainer]}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={[styles.contentText, { marginTop: scale(SIZES.spacing.sm), color: COLORS.text }]}>
+          <ActivityIndicator size="large" color={theme.primary} />
+          <Text style={[styles.contentText, { marginTop: scale(SIZES.spacing.sm), color: theme.text }]}>
             리포트를 생성하고 있습니다...
           </Text>
         </View>
@@ -307,7 +333,7 @@ export function DailyReportSection({
                       ))}
                     </View>
                     <View style={styles.decorationIcon}>
-                      <Ionicons name="planet-outline" size={scale(28)} color={COLORS.primary} />
+                      <Ionicons name="planet-outline" size={scale(28)} color={theme.accentBlue} />
                     </View>
                       <View style={styles.headerWrap}>
                         <View style={styles.header}>
@@ -362,7 +388,7 @@ export function DailyReportSection({
               <Ionicons
                 name="chevron-back"
                 size={scale(22)}
-                color={currentIndex === 0 ? COLORS.secondary + '99' : COLORS.primary + '99'}
+                color={currentIndex === 0 ? theme.textSecondary + '99' : theme.primary + '99'}
               />
             </TouchableOpacity>
 
@@ -381,8 +407,8 @@ export function DailyReportSection({
                 size={scale(22)}
                 color={
                   currentIndex >= reportSections.length - 1
-                    ? COLORS.secondary + '99'
-                    : COLORS.primary + '99'
+                    ? theme.textSecondary + '99'
+                    : theme.primary + '99'
                 }
               />
             </TouchableOpacity>
@@ -393,7 +419,7 @@ export function DailyReportSection({
             style={{ alignSelf: 'flex-end', marginTop: scale(SIZES.spacing.sm) }}
           >
                         <View style={styles.recreateRow}>
-              <Ionicons name="refresh" size={scale(14)} color="#9CA3AF" />
+              <Ionicons name="refresh" size={scale(14)} color={theme.textMuted} />
               <Text style={styles.recreateText}>리포트 재생성</Text>
             </View>
           </TouchableOpacity>
@@ -408,7 +434,7 @@ export function DailyReportSection({
                 ))}
               </View>
               <View style={styles.decorationIcon}>
-                <Ionicons name="planet-outline" size={scale(28)} color={COLORS.primary} />
+                <Ionicons name="planet-outline" size={scale(28)} color={theme.primary} />
               </View>
               <View style={styles.contentScroll}>
                 <View style={styles.contentInner}>
@@ -423,7 +449,7 @@ export function DailyReportSection({
             style={{ alignSelf: 'flex-end', marginTop: scale(SIZES.spacing.sm) }}
           >
                         <View style={styles.recreateRow}>
-              <Ionicons name="refresh" size={scale(14)} color="#9CA3AF" />
+              <Ionicons name="refresh" size={scale(14)} color={theme.textMuted} />
               <Text style={styles.recreateText}>리포트 재생성</Text>
             </View>
           </TouchableOpacity>

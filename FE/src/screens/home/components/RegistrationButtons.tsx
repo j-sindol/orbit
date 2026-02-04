@@ -1,5 +1,6 @@
 import { Text } from '@/components/common';
-import { COLORS, SIZES } from '@/constants';
+import { SIZES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
     center,
@@ -27,6 +28,7 @@ export function RegistrationButtons({
   onProfilePress,
 }: RegistrationButtonsProps) {
   const { scale, verticalScale, fontScale } = useResponsive();
+  const { theme } = useTheme();
 
   // 둘 다 등록되어 있으면 아무것도 렌더링하지 않음
   if (deviceRegistered && profileRegistered) {
@@ -36,7 +38,7 @@ export function RegistrationButtons({
   const styles = createResponsiveStyles(
     {
       container: [mb(verticalScale(SIZES.spacing.xl))],
-      
+
       // 기기 등록 버튼 (큰 버튼)
       deviceButton: [
         center,
@@ -56,9 +58,9 @@ export function RegistrationButtons({
         backgroundColor: '#4CAF50',
       },
       deviceButtonActive: {
-        backgroundColor: COLORS.primary,
+        backgroundColor: theme.primary,
       },
-      
+
       // 필수 안내 텍스트
       requirementText: [
         flexRow,
@@ -80,9 +82,9 @@ export function RegistrationButtons({
       ],
       requirementDescription: [
         fontSize(fontScale(SIZES.fontSize.small - 1)),
-        { color: COLORS.secondary },
+        { color: theme.textSecondary },
       ],
-      
+
       // 아이 프로필 버튼 (outline 버튼)
       profileButton: [
         center,
@@ -94,26 +96,26 @@ export function RegistrationButtons({
         },
       ],
       profileButtonDisabled: {
-        borderColor: COLORS.secondary + '30',
+        borderColor: theme.cardBorder,
         backgroundColor: 'transparent',
       },
       profileButtonActive: {
-        borderColor: COLORS.primary,
+        borderColor: theme.primary,
         backgroundColor: 'transparent',
       },
       profileButtonCompleted: {
         borderColor: '#4CAF50',
         backgroundColor: '#4CAF50',
       },
-      
+
       // 버튼 텍스트
       buttonText: [
         fontSize(fontScale(SIZES.fontSize.large)),
         { marginLeft: scale(8) },
       ],
       buttonTextWhite: { color: '#FFFFFF' },
-      buttonTextPrimary: { color: COLORS.primary },
-      buttonTextDisabled: { color: COLORS.secondary },
+      buttonTextPrimary: { color: theme.primary },
+      buttonTextDisabled: { color: theme.textSecondary },
     },
     { scale, verticalScale, fontScale }
   );
@@ -175,7 +177,7 @@ export function RegistrationButtons({
             color={
               profileRegistered
                 ? '#FFFFFF'
-                : COLORS.primary
+                : theme.primary
             }
           />
           <Text

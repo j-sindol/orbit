@@ -1,5 +1,6 @@
 import { Text } from '@/components/common';
-import { COLORS, SIZES } from '@/constants';
+import { SIZES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
     center,
@@ -23,13 +24,14 @@ export function RegistrationProgress({
   profileRegistered,
 }: RegistrationProgressProps) {
   const { scale, verticalScale, fontScale } = useResponsive();
+  const { theme } = useTheme();
 
   const styles = createResponsiveStyles(
     {
       container: [mb(verticalScale(SIZES.spacing.md))],
       label: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.secondary },
+        { color: theme.textSecondary },
         mb(scale(SIZES.spacing.sm)),
       ],
       progressContainer: [
@@ -67,7 +69,7 @@ export function RegistrationProgress({
           style={[
             styles.stepCircle,
             {
-              backgroundColor: deviceRegistered ? '#4CAF50' : COLORS.primary,
+              backgroundColor: deviceRegistered ? '#4CAF50' : theme.primary,
             },
           ]}
         >
@@ -83,7 +85,7 @@ export function RegistrationProgress({
           style={[
             styles.progressBar,
             {
-              backgroundColor: deviceRegistered ? '#4CAF50' : COLORS.secondary + '30',
+              backgroundColor: deviceRegistered ? '#4CAF50' : theme.textSecondary + '30',
             },
           ]}
         />
@@ -96,8 +98,8 @@ export function RegistrationProgress({
               backgroundColor: profileRegistered
                 ? '#4CAF50'
                 : deviceRegistered
-                ? COLORS.primary
-                : COLORS.secondary + '30',
+                ? theme.primary
+                : theme.textSecondary + '30',
             },
           ]}
         >
@@ -108,7 +110,7 @@ export function RegistrationProgress({
               style={[
                 styles.stepNumber,
                 {
-                  color: deviceRegistered ? '#FFFFFF' : COLORS.secondary,
+                  color: deviceRegistered ? '#FFFFFF' : theme.textSecondary,
                 },
               ]}
               fontWeight="bold"
