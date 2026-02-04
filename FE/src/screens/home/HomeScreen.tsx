@@ -37,7 +37,7 @@ export function HomeScreen({
   onProfileRegister,
 }: HomeScreenProps) {
 
-  const { nickname: storedNickname, refreshTokens } = useAuthStore();
+  const { nickname: storedNickname, refreshTokens, accessToken } = useAuthStore();
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);

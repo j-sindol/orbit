@@ -1,7 +1,9 @@
 import { Text } from '@/components/common';
 import { COLORS, FONTS, SIZES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { DEFAULT_TIMELINE_EVENTS, formatDateKey } from '@/data/mockReports';
 import { useResponsive } from '@/hooks/useResponsive';
+import { SectionTitle } from '@/screens/home/components/SectionTitle';
 import { TimelineSection } from '@/screens/home/components/TimeLineSection';
 import { reportsApi } from '@/services';
 import type { ApiError } from '@/services/api/client';
@@ -9,7 +11,6 @@ import { useAuthStore } from '@/store/authStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { parseReportSections } from '@/utils/reportParser';
 import {
-  bgBackground,
   cardShadow,
   center,
   createResponsiveStyles,
@@ -31,9 +32,10 @@ import {
   subMonths,
 } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Modal,
   Platform,
   Pressable,
@@ -67,7 +69,12 @@ export function ReportScreen() {
   const { deviceRegistered, childProfileRegistered } = useRegistrationStore();
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
   const navigation = useNavigation();
+  const { theme } = useTheme();
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
+  const rocketAnim = useRef(new Animated.Value(0)).current;
+  const star1 = useRef(new Animated.Value(0.3)).current;
+  const star2 = useRef(new Animated.Value(0.3)).current;
+  const star3 = useRef(new Animated.Value(0.3)).current;
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
   const [reportSlideIndex, setReportSlideIndex] = useState(0);
@@ -112,6 +119,55 @@ export function ReportScreen() {
     setReportSlideIndex(0);
   }, [selectedKey]);
 
+  useEffect(() => {
+    const rocketLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(rocketAnim, {
+          toValue: 1,
+          duration: 2500,
+          useNativeDriver: true,
+        }),
+        Animated.timing(rocketAnim, {
+          toValue: 0,
+          duration: 2500,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    rocketLoop.start();
+    return () => rocketLoop.stop();
+  }, [rocketAnim]);
+
+  useEffect(() => {
+    const twinkle = (anim: Animated.Value, delay: number) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.delay(delay),
+          Animated.timing(anim, {
+            toValue: 1,
+            duration: 800,
+            useNativeDriver: true,
+          }),
+          Animated.timing(anim, {
+            toValue: 0.25,
+            duration: 800,
+            useNativeDriver: true,
+          }),
+        ])
+      );
+    const loop1 = twinkle(star1, 0);
+    const loop2 = twinkle(star2, 400);
+    const loop3 = twinkle(star3, 800);
+    loop1.start();
+    loop2.start();
+    loop3.start();
+    return () => {
+      loop1.stop();
+      loop2.stop();
+      loop3.stop();
+    };
+  }, [star1, star2, star3]);
+
   const reportSections = useMemo(
     () => (reportText ? parseReportSections(reportText) : []),
     [reportText]
@@ -127,70 +183,100 @@ export function ReportScreen() {
 
   const styles = createResponsiveStyles(
     {
-      container: [flex1, bgBackground],
+      container: [flex1, { backgroundColor: theme.background }],
       scrollContent: [
         px(scale(SIZES.spacing.lg)),
         { paddingTop: verticalScale(SIZES.spacing.md), paddingBottom: scale(100) },
       ],
-      headerContainer: [
-        {
-          paddingTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(16),
-          paddingBottom: scale(16),
-          marginBottom: scale(SIZES.spacing.lg),
-        },
-      ],
-      header: [
+      headerSticky: [
         {
           flexDirection: 'row' as const,
           alignItems: 'center' as const,
-          justifyContent: 'center' as const,
-          paddingHorizontal: scale(16),
+          justifyContent: 'space-between' as const,
+          marginHorizontal: -scale(SIZES.spacing.lg),
+          paddingLeft: 0, paddingRight: scale(16) + scale(SIZES.spacing.lg),
+          paddingTop: topInset,
+          paddingBottom: scale(16),
+          backgroundColor: theme.background + 'E6',
+          borderBottomWidth: 1,
+          borderBottomColor: theme.cardBorder,
         },
-        mb(scale(SIZES.spacing.md)),
       ],
-      backButton: [
+      headerTitleCenter: [
+        fontSize(fontScale(SIZES.fontSize.xlarge)),
+        { color: theme.text, fontWeight: 'bold' as const },
+      ],
+      headerIconButton: [
         {
-          position: 'absolute' as const,
-          left: 0,
-          width: scale(24),
-          height: scale(24),
+          width: scale(40),
+          height: scale(40),
+          borderRadius: scale(20),
           justifyContent: 'center' as const,
           alignItems: 'center' as const,
         },
       ],
-      headerTitle: [
-        fontSize(fontScale(SIZES.fontSize.xlarge)),
-        { color: COLORS.text, fontWeight: 'bold' as const },
+      headerTitleWrap: [
+        {
+          position: 'absolute' as const,
+          left: 0,
+          right: 0,
+          top: topInset,
+          height: scale(40),
+          justifyContent: 'center' as const,
+          alignItems: 'center' as const,
+          pointerEvents: 'box-none' as const,
+        },
       ],
+      heroBlock: [
+        {
+          marginHorizontal: -scale(SIZES.spacing.lg),
+          height: verticalScale(128),
+          marginBottom: verticalScale(SIZES.spacing.xl),
+          backgroundColor: COLORS.primary,
+          overflow: 'hidden' as const,
+          justifyContent: 'center' as const,
+          alignItems: 'center' as const,
+        },
+      ],
+      heroRocketWrap: {
+        flexDirection: 'row' as const,
+        alignItems: 'center' as const,
+        justifyContent: 'center' as const,
+      },
       datePickerButton: [
         {
           flexDirection: 'row' as const,
           alignItems: 'center' as const,
           justifyContent: 'space-between' as const,
-          backgroundColor: '#FFFFFF',
-          borderRadius: scale(20),
+          backgroundColor: theme.backgroundCard,
+          borderRadius: scale(16),
           paddingVertical: scale(SIZES.spacing.md),
           paddingHorizontal: scale(SIZES.spacing.lg),
-          marginBottom: scale(SIZES.spacing.xl),
+          marginBottom: scale(SIZES.spacing.lg),
           borderWidth: 2,
-          borderColor: COLORS.accent,
+          borderColor: theme.primary,
+          shadowColor: theme.primary,
+          shadowOffset: { width: 0, height: 0 },
+          shadowOpacity: 0.25,
+          shadowRadius: 8,
+          elevation: 4,
         },
         cardShadow,
       ],
       datePickerText: [
         fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.text, fontWeight: '600' as const},
+        { color: theme.text, fontWeight: '600' as const },
       ],
       imageBlock: [
         {
           width: '100%',
           aspectRatio: 16 / 9,
-          backgroundColor: COLORS.accent,
+          backgroundColor: theme.backgroundCard,
           borderRadius: scale(SIZES.borderRadius.lg),
           overflow: 'hidden' as const,
           marginBottom: scale(SIZES.spacing.lg),
           borderWidth: 2,
-          borderColor: COLORS.moreAccent,
+          borderColor: theme.cardBorder,
         },
         cardShadow,
       ],
@@ -206,15 +292,7 @@ export function ReportScreen() {
       ],
       imagePlaceholderText: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.secondary },
-      ],
-      sectionTitle: [
-        fontSize(fontScale(SIZES.fontSize.large)),
-        {
-          color: COLORS.text,
-          marginTop: scale(SIZES.spacing.md),
-          marginBottom: scale(SIZES.spacing.md),
-        },
+        { color: theme.textSecondary },
       ],
       reportSliderWrapper: {
         position: 'relative' as const,
@@ -243,15 +321,16 @@ export function ReportScreen() {
       },
       reportSlideCard: [
         {
-          backgroundColor: '#FFFFFF',
+          backgroundColor: theme.backgroundCard,
           borderRadius: scale(20),
           padding: scale(SIZES.spacing.md),
           paddingLeft: scale(44),
           paddingRight: scale(44),
           minHeight: scale(200),
           borderWidth: 3,
-          borderColor: COLORS.moreAccent,
+          borderColor: theme.cardBorder,
           overflow: 'hidden' as const,
+          flexDirection: 'column' as const,
         },
         cardShadow,
       ],
@@ -266,7 +345,7 @@ export function ReportScreen() {
       reportCardLine: {
         height: verticalScale(26),
         borderBottomWidth: 1,
-        borderBottomColor: '#9CA3AF',
+        borderBottomColor: theme.textMuted,
       },
       reportCardDecorationIcon: {
         position: 'absolute' as const,
@@ -281,10 +360,10 @@ export function ReportScreen() {
         zIndex: 10,
       },
       reportSlideTitle: [
-        fontSize(fontScale(SIZES.fontSize.large)),
+        fontSize(fontScale(SIZES.fontSize.xlarge)),
         {
           fontFamily: FONTS.reportHandwriting,
-          color: '#92400E',
+          color: theme.accentBlue,
           fontWeight: 'bold' as const,
           textAlign: 'center' as const,
         },
@@ -292,7 +371,7 @@ export function ReportScreen() {
       reportSlideUnderline: {
         width: scale(60),
         height: 3,
-        backgroundColor: COLORS.moreAccent,
+        backgroundColor: theme.sectionTitleBar,
         borderRadius: 2,
         marginTop: scale(6),
       },
@@ -303,8 +382,10 @@ export function ReportScreen() {
       },
       reportSlideContentScroll: {
         zIndex: 10,
+        flex: 1,
       },
       reportSlideContentInner: {
+        paddingTop: scale(SIZES.spacing.md),
         paddingBottom: scale(SIZES.spacing.sm),
       },
       reportLineContainer: {
@@ -313,19 +394,19 @@ export function ReportScreen() {
         marginBottom: scale(6),
       },
       reportBullet: [
-        fontSize(fontScale(SIZES.fontSize.large)),
+        fontSize(fontScale(SIZES.fontSize.xlarge)),
         {
           fontFamily: FONTS.reportHandwriting,
-          color: COLORS.primary,
+          color: theme.primary,
           marginRight: scale(6),
           lineHeight: fontScale(SIZES.fontSize.large) * 1.4,
         },
       ],
       reportContent: [
-        fontSize(fontScale(SIZES.fontSize.large)),
+        fontSize(fontScale(SIZES.fontSize.xlarge)),
         {
           fontFamily: FONTS.reportHandwriting,
-          color: '#374151',
+          color: theme.text,
           lineHeight: fontScale(SIZES.fontSize.large) * 1.4,
           flex: 1,
         },
@@ -335,40 +416,49 @@ export function ReportScreen() {
         justifyContent: 'center' as const,
         alignItems: 'center' as const,
         gap: scale(8),
-        marginTop: scale(SIZES.spacing.sm),
+        marginTop: 'auto' as const,
+        paddingTop: scale(SIZES.spacing.sm),
         zIndex: 10,
       },
       reportDot: {
         width: scale(10),
         height: scale(10),
         borderRadius: scale(5),
-        backgroundColor: COLORS.moreAccent,
+        backgroundColor: theme.sectionTitleBar,
       },
       reportDotActive: {
-        backgroundColor: COLORS.primary,
+        backgroundColor: theme.primary,
         width: scale(28),
       },
       reportEmpty: [
-        center,
-        py(scale(SIZES.spacing.xl)),
         {
-          backgroundColor: '#FFFFFF',
+          backgroundColor: theme.backgroundCard,
           borderRadius: scale(20),
           marginBottom: scale(SIZES.spacing.xl),
-          borderWidth: 2,
-          borderColor: COLORS.moreAccent,
-          minHeight: scale(120),
+          borderWidth: 3,
+          borderColor: theme.cardBorder,
+          minHeight: scale(200),
           overflow: 'hidden' as const,
+          padding: scale(SIZES.spacing.md),
+          paddingLeft: scale(44),
+          paddingRight: scale(44),
         },
         cardShadow,
       ],
+      reportEmptyInner: [
+        center,
+        py(scale(SIZES.spacing.xl)),
+        { zIndex: 10 },
+      ],
+      reportEmptyIcon: {
+        marginBottom: scale(SIZES.spacing.sm),
+      },
       reportEmptyText: [
         fontSize(fontScale(SIZES.fontSize.medium)),
         {
           fontFamily: FONTS.reportHandwriting,
-          color: COLORS.secondary,
+          color: theme.textSecondary,
           textAlign: 'center' as const,
-          zIndex: 10,
         },
       ],
       timelineSectionWrapper: [
@@ -377,11 +467,11 @@ export function ReportScreen() {
       ],
       modalOverlay: [
         flex1,
-        { justifyContent: 'flex-end' as const, backgroundColor: 'rgba(0,0,0,0.4)' },
+        { justifyContent: 'flex-end' as const, backgroundColor: 'rgba(0,0,0,0.45)' },
       ],
       modalSheet: [
         {
-          backgroundColor: '#FFFFFF',
+          backgroundColor: theme.backgroundCard,
           borderTopLeftRadius: scale(20),
           borderTopRightRadius: scale(20),
           paddingBottom: insets.bottom + scale(SIZES.spacing.lg),
@@ -389,7 +479,7 @@ export function ReportScreen() {
           borderTopWidth: 2,
           borderLeftWidth: 2,
           borderRightWidth: 2,
-          borderColor: COLORS.accent,
+          borderColor: theme.primary,
         },
         cardShadow,
       ],
@@ -401,12 +491,12 @@ export function ReportScreen() {
           paddingHorizontal: scale(SIZES.spacing.lg),
           paddingVertical: scale(SIZES.spacing.md),
           borderBottomWidth: 2,
-          borderBottomColor: COLORS.accent + '40',
+          borderBottomColor: theme.primary + '40',
         },
       ],
       modalTitle: [
         fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.text, fontWeight: 'bold' as const },
+        { color: theme.text, fontWeight: 'bold' as const },
       ],
       monthNavRow: [
         {
@@ -419,7 +509,7 @@ export function ReportScreen() {
       ],
       monthNavText: [
         fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.text, fontWeight: '600' as const },
+        { color: theme.text, fontWeight: '600' as const },
       ],
       weekdayRow: [
         {
@@ -434,7 +524,7 @@ export function ReportScreen() {
       ],
       weekdayLabelText: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.secondary },
+        { color: theme.textSecondary },
       ],
       calendarGrid: [
         {
@@ -461,9 +551,9 @@ export function ReportScreen() {
           width: scale(36),
           height: scale(36),
           borderRadius: scale(18),
-          backgroundColor: '#FFFFFF',
+          backgroundColor: theme.backgroundCard,
           borderWidth: 2,
-          borderColor: COLORS.accent,
+          borderColor: theme.primary,
         },
         cardShadow,
       ],
@@ -473,12 +563,12 @@ export function ReportScreen() {
       },
       calendarDayInnerToday: {
         borderWidth: 2,
-        borderColor: COLORS.primary,
+        borderColor: theme.primary,
       },
-      calendarDayText: [fontSize(fontScale(SIZES.fontSize.small)), { color: COLORS.text }],
-      calendarDayTextSelected: { color: COLORS.background },
+      calendarDayText: [fontSize(fontScale(SIZES.fontSize.small)), { color: theme.text }],
+      calendarDayTextSelected: { color: '#FFFFFF' },
       calendarDayTextSunday: { color: COLORS.error },
-      calendarDayTextSaturday: { color: COLORS.primary },
+      calendarDayTextSaturday: { color: theme.accentBlue },
     },
     { scale, verticalScale, fontScale }
   );
@@ -490,32 +580,106 @@ export function ReportScreen() {
     setCalendarVisible(false);
   };
 
+  const isNextMonthDisabled =
+    format(calendarMonth, 'yyyy-MM') >= format(new Date(), 'yyyy-MM');
+
+  const rocketTranslateY = rocketAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -12],
+  });
+  const rocketTranslateX = rocketAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 8],
+  });
+
   return (
     <View
       style={[
         styles.container,
-        {
-          paddingTop: topInset,
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
-        },
+        { paddingLeft: insets.left, paddingRight: insets.right },
       ]}
     >
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-                <View style={styles.headerContainer}>
-          <View style={styles.header}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="chevron-back" size={scale(24)} color={COLORS.primary} />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>탐사 일지 모음집</Text>
+        <View style={styles.headerSticky}>
+          <TouchableOpacity
+            style={styles.headerIconButton}
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="chevron-back" size={scale(24)} color={theme.primary} />
+          </TouchableOpacity>
+          <View style={styles.headerTitleWrap}>
+            <Text style={styles.headerTitleCenter}>탐사 일지 모음집</Text>
           </View>
+          <View style={styles.headerIconButton} />
+        </View>
+
+        <View style={styles.heroBlock}>
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                top: verticalScale(16),
+                left: scale(40),
+                width: 4,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: '#fff',
+              },
+              { opacity: star1 },
+            ]}
+          />
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                top: verticalScale(40),
+                left: '25%',
+                width: 2,
+                height: 2,
+                borderRadius: 1,
+                backgroundColor: theme.primary,
+              },
+              { opacity: star2 },
+            ]}
+          />
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                top: verticalScale(80),
+                left: '50%',
+                marginLeft: -2,
+                width: 4,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: '#fff',
+              },
+              { opacity: star3 },
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.heroRocketWrap,
+              {
+                transform: [
+                  { rotate: '45deg' },
+                  { translateY: rocketTranslateY },
+                  { translateX: rocketTranslateX },
+                ],
+              },
+            ]}
+          >
+            <Ionicons
+              name="rocket"
+              size={scale(36)}
+              color={theme.primary}
+            />
+          </Animated.View>
         </View>
 
         <TouchableOpacity
@@ -526,18 +690,18 @@ export function ReportScreen() {
           <Text style={styles.datePickerText}>
             {formatDisplayDate(selectedDate)}
           </Text>
-          <Ionicons name="calendar-outline" size={scale(22)} color={COLORS.primary} />
+          <Ionicons name="calendar-outline" size={scale(22)} color={theme.primary} />
         </TouchableOpacity>
 
-        <Text style={styles.sectionTitle} fontWeight="bold">
-          {format(selectedDate, 'M월 d일', { locale: ko })}의 탐사일지
-        </Text>
+        <SectionTitle
+          title={`${format(selectedDate, 'M월 d일', { locale: ko })}의 탐사일지`}
+        />
 
         {isFullyRegistered && (
           <View style={styles.imageBlock}>
             <View style={styles.imagePlaceholder}>
-              <Ionicons name="image-outline" size={scale(36)} color={COLORS.secondary} />
-              <Text style={[styles.imagePlaceholderText, { marginTop: scale(8) }]}>
+              <Ionicons name="image-outline" size={scale(36)} color={theme.textSecondary} />
+              <Text style={[styles.imagePlaceholderText, { marginTop: scale(6) }]}>
                 대표 이미지
               </Text>
             </View>
@@ -548,12 +712,17 @@ export function ReportScreen() {
         {reportLoading ? (
           <View style={styles.reportEmpty}>
             <View style={styles.reportCardLines}>
-              {[...Array(6)].map((_, i) => (
+              {[...Array(12)].map((_, i) => (
                 <View key={i} style={styles.reportCardLine} />
               ))}
             </View>
-            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginVertical: scale(16) }} />
-            <Text style={styles.reportEmptyText}>불러오는 중...</Text>
+            <View style={styles.reportCardDecorationIcon}>
+              <Ionicons name="planet-outline" size={scale(28)} color={theme.accentBlue} />
+            </View>
+            <View style={styles.reportEmptyInner}>
+              <ActivityIndicator size="large" color={theme.primary} style={styles.reportEmptyIcon} />
+              <Text style={styles.reportEmptyText}>불러오는 중...</Text>
+            </View>
           </View>
         ) : reportText ? (
           reportSections.length > 0 ? (
@@ -570,7 +739,7 @@ export function ReportScreen() {
                         ))}
                       </View>
                       <View style={styles.reportCardDecorationIcon}>
-                        <Ionicons name="planet-outline" size={scale(28)} color={COLORS.primary} />
+                        <Ionicons name="planet-outline" size={scale(28)} color={theme.accentBlue} />
                       </View>
                       <View style={styles.reportSlideHeaderWrap}>
                         <View style={styles.reportSlideHeader}>
@@ -628,7 +797,7 @@ export function ReportScreen() {
                 <Ionicons
                   name="chevron-back"
                   size={scale(22)}
-                  color={reportSlideIndex === 0 ? COLORS.secondary + '99' : COLORS.primary + '99'}
+                  color={reportSlideIndex === 0 ? theme.textSecondary + '99' : theme.primary + '99'}
                 />
               </TouchableOpacity>
 
@@ -647,8 +816,8 @@ export function ReportScreen() {
                   size={scale(22)}
                   color={
                     reportSlideIndex >= reportSections.length - 1
-                      ? COLORS.secondary + '99'
-                      : COLORS.primary + '99'
+                      ? theme.textSecondary + '99'
+                      : theme.primary + '99'
                   }
                 />
               </TouchableOpacity>
@@ -656,25 +825,37 @@ export function ReportScreen() {
           ) : (
             <View style={styles.reportEmpty}>
               <View style={styles.reportCardLines}>
-                {[...Array(6)].map((_, i) => (
+                {[...Array(12)].map((_, i) => (
                   <View key={i} style={styles.reportCardLine} />
                 ))}
               </View>
-              <Text style={styles.reportEmptyText}>
-                리포트 형식이 올바르지 않습니다.
-              </Text>
+              <View style={styles.reportCardDecorationIcon}>
+                <Ionicons name="document-text-outline" size={scale(28)} color={theme.textMuted} />
+              </View>
+              <View style={styles.reportEmptyInner}>
+                <Ionicons name="document-text-outline" size={scale(48)} color={theme.textMuted} style={styles.reportEmptyIcon} />
+                <Text style={styles.reportEmptyText}>
+                  리포트 형식이 올바르지 않습니다.
+                </Text>
+              </View>
             </View>
           )
         ) : (
           <View style={styles.reportEmpty}>
             <View style={styles.reportCardLines}>
-              {[...Array(6)].map((_, i) => (
+              {[...Array(12)].map((_, i) => (
                 <View key={i} style={styles.reportCardLine} />
               ))}
             </View>
-            <Text style={styles.reportEmptyText}>
-              해당 날짜의 리포트가 없습니다.
-            </Text>
+            <View style={styles.reportCardDecorationIcon}>
+              <Ionicons name="document-text-outline" size={scale(28)} color={theme.textMuted} />
+            </View>
+            <View style={styles.reportEmptyInner}>
+              <Ionicons name="document-text-outline" size={scale(48)} color={theme.textMuted} style={styles.reportEmptyIcon} />
+              <Text style={styles.reportEmptyText}>
+                해당 날짜의 리포트가 없습니다.
+              </Text>
+            </View>
           </View>
         )}
 
@@ -704,7 +885,7 @@ export function ReportScreen() {
                 onPress={() => setCalendarVisible(false)}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
-                <Ionicons name="close" size={scale(24)} color={COLORS.text} />
+                <Ionicons name="close" size={scale(24)} color={theme.text} />
               </TouchableOpacity>
             </View>
 
@@ -713,7 +894,7 @@ export function ReportScreen() {
                 onPress={() => setCalendarMonth((m) => subMonths(m, 1))}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
-                <Ionicons name="chevron-back" size={scale(24)} color={COLORS.primary} />
+                <Ionicons name="chevron-back" size={scale(24)} color={theme.primary} />
               </TouchableOpacity>
               <Text style={styles.monthNavText}>
                 {format(calendarMonth, 'yyyy년 M월', { locale: ko })}
@@ -721,8 +902,14 @@ export function ReportScreen() {
               <TouchableOpacity
                 onPress={() => setCalendarMonth((m) => addMonths(m, 1))}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                disabled={isNextMonthDisabled}
+                style={{ opacity: isNextMonthDisabled ? 0.4 : 1 }}
               >
-                <Ionicons name="chevron-forward" size={scale(24)} color={COLORS.primary} />
+                <Ionicons
+                  name="chevron-forward"
+                  size={scale(24)}
+                  color={theme.primary}
+                />
               </TouchableOpacity>
             </View>
 
