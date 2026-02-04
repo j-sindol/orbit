@@ -35,7 +35,7 @@ export function HomeScreen({
   onProfileRegister,
 }: HomeScreenProps) {
 
-  const { nickname: storedNickname, refreshTokens } = useAuthStore();
+  const { nickname: storedNickname, refreshTokens, accessToken } = useAuthStore();
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
@@ -59,12 +59,19 @@ export function HomeScreen({
         if (token) {
           syncDeviceRegisteredFromServer(token);
         }
+        if (cancelled || !token || !deviceRegistered || !childProfileRegistered) return;
+        try {
+          const res = await reportsApi.getReport(token, formatDateKey(new Date()));
+          if (!cancelled) setDailyReport(res.report_text);
+        } catch (err) {
+          if (!cancelled) setDailyReport(null);
+        }
       }
       run();
       return () => {
         cancelled = true;
       };
-    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, refreshTokens])
+    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, refreshTokens, deviceRegistered, childProfileRegistered])
   );
 
   const styles = createResponsiveStyles(
