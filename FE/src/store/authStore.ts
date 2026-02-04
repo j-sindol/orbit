@@ -1,4 +1,5 @@
 import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
+import { resetToLogin } from '@/navigation';
 import { authApi, childrenApi, usersApi } from '@/services';
 import { useRegistrationStore } from '@/store/registrationStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -285,6 +286,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return true;
     } catch (error) {
       console.warn('Failed to refresh token:', error);
+      await Promise.all([
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.REFRESH_TOKEN),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_TYPE),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.EXPIRES_IN),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.TOKEN_ISSUED_AT),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.NICKNAME),
+        AsyncStorage.removeItem(ASYNC_STORAGE_KEYS.PASSWORD_LENGTH),
+      ]);
+      set({
+        accessToken: null,
+        refreshToken: null,
+        tokenType: null,
+        expiresIn: null,
+        nickname: null,
+        tokenIssuedAt: null,
+        passwordLength: null,
+        isAuthenticated: false,
+      });
+      resetToLogin();
       return false;
     }
   },

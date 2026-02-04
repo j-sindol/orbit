@@ -1,7 +1,9 @@
 import { ROUTES, SIZES } from '@/constants';
 import { formatDateKey, getMockReports } from '@/data/mockReports';
+import { useDeviceStatusSSE } from '@/hooks/index';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
+import { reportsApi } from '@/services';
 import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { bgBackground, createResponsiveStyles, flex1, px } from '@/utils/styles';
@@ -34,7 +36,7 @@ export function HomeScreen({
   onProfileRegister,
 }: HomeScreenProps) {
 
-  const { nickname: storedNickname, refreshTokens } = useAuthStore();
+  const { nickname: storedNickname, refreshTokens, accessToken } = useAuthStore();
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
@@ -43,26 +45,35 @@ export function HomeScreen({
   const [dailyReport, setDailyReport] = useState<string | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const reportToShow = dailyReport;
-
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
+
+  useDeviceStatusSSE(accessToken);
 
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
       async function run() {
         initializeRegistrationState();
-        await refreshTokens();
+        const refreshed = await refreshTokens();
         if (cancelled) return;
+        if (!refreshed) return;
         const token = useAuthStore.getState().accessToken;
         if (token) {
           syncDeviceRegisteredFromServer(token);
+        }
+        if (cancelled || !token || !deviceRegistered || !childProfileRegistered) return;
+        try {
+          const res = await reportsApi.getReport(token, formatDateKey(new Date()));
+          if (!cancelled) setDailyReport(res.report_text);
+        } catch (err) {
+          if (!cancelled) setDailyReport(null);
         }
       }
       run();
       return () => {
         cancelled = true;
       };
-    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, refreshTokens])
+    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, refreshTokens, deviceRegistered, childProfileRegistered])
   );
 
   const styles = createResponsiveStyles(
@@ -95,13 +106,16 @@ export function HomeScreen({
 
   const handleCreateDailyReport = async () => {
     if (!isFullyRegistered) return;
+    const token = useAuthStore.getState().accessToken;
+    if (!token) return;
     setIsLoadingReport(true);
-
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-      setDailyReport(getMockReports()[formatDateKey(new Date())]?.report ?? null);
+      const date = formatDateKey(new Date());
+      const res = await reportsApi.createReport(token, date);
+      setDailyReport(res.report_text);
     } catch (error) {
-      console.error('리포트 생성 실패:', error);
+      const apiErr = error as import('@/services/api/client').ApiError;
+      console.error('리포트 생성 실패:', apiErr?.data ?? apiErr);
     } finally {
       setIsLoadingReport(false);
     }
