@@ -1,227 +1,173 @@
 -- =============================================
--- PostgreSQL: orbit DB + (없으면) schema 생성 후 전체 DDL
+-- [ORBIT DATABASE FULL DDL - CLEAN VERSION]
+-- 수정일: 2026. 02. 04.
+-- 삭제된 테이블: voice_chat_sessions, voice_chat_messages, metas, images
 -- =============================================
 
--- 0) DB 생성 (관리자 권한 필요). 이미 있으면 에러 무시.
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'orbit') THEN
-    CREATE DATABASE orbit WITH ENCODING 'UTF8';
-  END IF;
-END$$;
-
--- 0) 개발용: orbit 스키마 전체 삭제 후 재생성
+-- 1) 기존 스키마 초기화
 DROP SCHEMA IF EXISTS orbit CASCADE;
 
--- 1) 스키마 생성 및 기본 스키마로 설정
-CREATE SCHEMA IF NOT EXISTS orbit;
+-- 2) 스키마 생성 및 경로 설정
+CREATE SCHEMA orbit;
 SET search_path TO orbit, public;
 
--- 2) ENUM 타입 정의
-CREATE TYPE gender_enum AS ENUM ('M', 'F');
-CREATE TYPE user_role_enum AS ENUM ('CHILD', 'ASSISTANT');
-CREATE TYPE image_usage_enum AS ENUM ('USER', 'DEVICE');
-CREATE TYPE media_type_enum AS ENUM ('IMAGE');
-CREATE TYPE event_type_enum AS ENUM ('EMOTION', 'VOICE_PLAY');
-CREATE TYPE status_type_enum AS ENUM ('HEARTBEAT', 'SENSOR_STATUS');
+-- 3) ENUM 타입 정의
+CREATE TYPE orbit.gender_enum AS ENUM ('M', 'F');
+CREATE TYPE orbit.event_type_enum AS ENUM ('IMG', 'CONVERSATION');
 
--- 3) updated_at 자동 갱신 트리거 함수
-CREATE OR REPLACE FUNCTION update_timestamp()
+-- 4) 공통 트리거 함수 생성
+CREATE OR REPLACE FUNCTION orbit.update_timestamp()
 RETURNS TRIGGER AS $$
 BEGIN
-  NEW.updated_at = NOW();
-  RETURN NEW;
+    NEW.updated_at = NOW();
+    RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
 
--- =============================================
--- [1] 독립적 테이블
--- =============================================
+-- ---------------------------------------------
+-- [1] 기기 및 사용자 테이블
+-- ---------------------------------------------
 
-CREATE TABLE IF NOT EXISTS users (
-  id SERIAL PRIMARY KEY,
-  device_id INT NULL,
-  email VARCHAR(255) NOT NULL UNIQUE,
-  pw TEXT NOT NULL,
-  name VARCHAR(50),
-  nickname VARCHAR(50) NOT NULL,
-  birth DATE,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+-- 기기 테이블
+CREATE TABLE orbit.devices (
+    id SERIAL PRIMARY KEY,
+    serial_no VARCHAR(64) NOT NULL UNIQUE,
+    model_name VARCHAR(64) NOT NULL,
+    firmware_version VARCHAR(32) NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE auth_refresh_tokens (
-  id SERIAL PRIMARY KEY,
-  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  token_hash TEXT NOT NULL UNIQUE,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+-- 사용자 테이블
+CREATE TABLE orbit.users (
+    id SERIAL PRIMARY KEY,
+    device_id INT REFERENCES orbit.devices(id) ON DELETE SET NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    pw TEXT NOT NULL,
+    name VARCHAR(50),
+    nickname VARCHAR(50) NOT NULL,
+    birth DATE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_auth_refresh_tokens_user_id ON auth_refresh_tokens(user_id);
-CREATE INDEX idx_auth_refresh_tokens_expires_at ON auth_refresh_tokens(expires_at);
-
-
--- =============================================
--- [2] 1차 의존 테이블
--- =============================================
-
-CREATE TABLE IF NOT EXISTS devices (
-  id SERIAL PRIMARY KEY,
-  serial_no VARCHAR(64) NOT NULL UNIQUE,
-  model_name VARCHAR(64) NOT NULL,
-  firmware_version VARCHAR(32) NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+-- 리프레시 토큰
+CREATE TABLE orbit.auth_refresh_tokens (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES orbit.users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS daily_reports (
-  id SERIAL PRIMARY KEY,
-  device_id INT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  ts TIMESTAMPTZ NOT NULL,
-  report_text TEXT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+-- ---------------------------------------------
+-- [2] 로그 및 분석 테이블
+-- ---------------------------------------------
+
+-- 기기 이벤트 로그
+CREATE TABLE orbit.device_event_logs (
+    id BIGSERIAL PRIMARY KEY,
+    device_id INT NOT NULL REFERENCES orbit.devices(id) ON DELETE CASCADE,
+    payload JSONB NOT NULL,
+    event_type TEXT NOT NULL, -- 추후 enum 타입으로 변경
+    ts TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-ALTER TABLE users
-  ADD CONSTRAINT fk_users_device_id
-  FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE SET NULL;
-
-CREATE TABLE IF NOT EXISTS metas (
-  id SERIAL PRIMARY KEY,
-  device_id INT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  media_type media_type_enum NOT NULL,
-  file_url VARCHAR(1024) NOT NULL,
-  file_size BIGINT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+-- 기기 상태 로그
+CREATE TABLE orbit.device_status_logs (
+    id BIGSERIAL PRIMARY KEY,
+    device_id INT NOT NULL REFERENCES orbit.devices(id) ON DELETE CASCADE,
+    payload JSONB NOT NULL,
+    status_type TEXT NOT NULL, -- 추후 enum 타입으로 변경
+    ts TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- =============================================
--- [3] 기기 하위 의존 테이블
--- =============================================
-
-CREATE TABLE IF NOT EXISTS device_status_logs (
-  id BIGSERIAL PRIMARY KEY,
-  device_id INT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  battery_percent SMALLINT,
-  is_online BOOLEAN,
-  is_driving BOOLEAN,
-  payload JSONB NOT NULL,
-  status_type TEXT NOT NULL,	-- 추후 타입 변경: status_type_enum,
-  ts TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+-- AI 추론 작업 관리
+CREATE TABLE orbit.ai_inference_jobs (
+    id BIGSERIAL PRIMARY KEY,
+    device_id INT NOT NULL REFERENCES orbit.devices(id) ON DELETE CASCADE,
+    source_event_logs_id BIGINT REFERENCES orbit.device_event_logs(id) ON DELETE CASCADE,
+    request_topic VARCHAR(255),
+    response_topic VARCHAR(255),
+    input_payload JSONB NOT NULL,
+    ai_response jsonb,
+    status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+    error_message TEXT,
+    requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    completed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_status_device_ts
-  ON device_status_logs(device_id, ts DESC);
-
-CREATE TABLE IF NOT EXISTS device_event_logs (
-  id BIGSERIAL PRIMARY KEY,
-  device_id INT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  payload JSONB NOT NULL,
-  event_type TEXT NOT NULL,		-- 추후 타입 변경: event_type_enum,
-  event_id TEXT,                -- 장치가 보내주면 중복 방지 가능(권장)
-  ts TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+-- AI 이미지 결과
+CREATE TABLE orbit.ai_img_result (
+    id BIGSERIAL PRIMARY KEY,
+    device_id INT REFERENCES orbit.devices(id) ON DELETE SET NULL,
+    source_event_log_id BIGINT REFERENCES orbit.device_event_logs(id) ON DELETE CASCADE,
+    input_payload JSONB,
+    ai_response JSONB,
+    created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_events_device_ts
-  ON device_event_logs(device_id, ts DESC);
+-- ---------------------------------------------
+-- [3] 리포트 및 아동 관리
+-- ---------------------------------------------
 
--- event_id가 존재한다면 중복 방지(옵션)
-CREATE UNIQUE INDEX IF NOT EXISTS uq_device_events_event_id
-  ON device_event_logs(device_id, event_id)
-  WHERE event_id IS NOT NULL;
-
-CREATE TABLE IF NOT EXISTS voice_chat_sessions (
-  id BIGSERIAL PRIMARY KEY,
-  device_id INT REFERENCES devices(id) ON DELETE SET NULL,
-  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  ended_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+-- 데일리 리포트
+CREATE TABLE orbit.daily_reports (
+    id SERIAL PRIMARY KEY,
+    device_id INT REFERENCES orbit.devices(id) ON DELETE CASCADE,
+    ts TIMESTAMPTZ NOT NULL,
+    report_text TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- =============================================
--- [4] 심화 의존 테이블
--- =============================================
-
-CREATE TABLE IF NOT EXISTS voice_chat_messages (
-  id BIGSERIAL PRIMARY KEY,
-  session_id BIGINT NOT NULL REFERENCES voice_chat_sessions(id) ON DELETE CASCADE,
-  role user_role_enum NOT NULL,
-  msg TEXT NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
+-- 아동 정보 (image_id 컬럼 제거됨)
+CREATE TABLE orbit.children (
+    id SERIAL PRIMARY KEY,
+    device_id INT REFERENCES orbit.devices(id) ON DELETE CASCADE,
+    name VARCHAR(50) NOT NULL,
+    birth DATE NOT NULL,
+    gender orbit.gender_enum NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS images (
-  id SERIAL PRIMARY KEY,
-  device_id INT NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  device_event_log_id BIGINT REFERENCES device_event_logs(id) ON DELETE SET NULL,
-  usage_role image_usage_enum NOT NULL,
-  caption TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
+-- ---------------------------------------------
+-- [4] 인덱스 설정
+-- ---------------------------------------------
 
--- =============================================
--- [5] 순환 참조 해결 테이블
--- =============================================
+CREATE INDEX idx_auth_tokens_user ON orbit.auth_refresh_tokens(user_id);
+CREATE INDEX idx_status_logs_device_ts ON orbit.device_status_logs(device_id, ts DESC);
+CREATE INDEX idx_event_logs_device_ts ON orbit.device_event_logs(device_id, ts DESC);
+CREATE INDEX idx_ai_jobs_source_event ON orbit.ai_inference_jobs(source_event_logs_id);
 
-CREATE TABLE IF NOT EXISTS children (
-  id SERIAL PRIMARY KEY,
-  device_id INT NULL REFERENCES devices(id) ON DELETE CASCADE,
-  image_id INT REFERENCES images(id) ON DELETE SET NULL,
-  name VARCHAR(50) NOT NULL,
-  birth DATE NOT NULL,
-  gender gender_enum NOT NULL,
-  notes TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  updated_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- =============================================
--- [6] Trigger 적용
--- =============================================
-
-CREATE TRIGGER update_users_modtime
-BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TRIGGER update_auth_refresh_tokens_modtime
-BEFORE UPDATE ON auth_refresh_tokens FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TRIGGER update_devices_modtime
-BEFORE UPDATE ON devices FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TRIGGER update_daily_reports_modtime
-BEFORE UPDATE ON daily_reports FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TRIGGER update_metas_modtime
-BEFORE UPDATE ON metas FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
--- CREATE TRIGGER update_device_status_logs_modtime
--- BEFORE UPDATE ON device_status_logs FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
--- CREATE TRIGGER update_device_event_logs_modtime
--- BEFORE UPDATE ON device_event_logs FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TRIGGER update_voice_chat_sessions_modtime
-BEFORE UPDATE ON voice_chat_sessions FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TRIGGER update_voice_chat_messages_modtime
-BEFORE UPDATE ON voice_chat_messages FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TRIGGER update_images_modtime
-BEFORE UPDATE ON images FOR EACH ROW EXECUTE FUNCTION update_timestamp();
-
-CREATE TRIGGER update_children_modtime
-BEFORE UPDATE ON children FOR EACH ROW EXECUTE FUNCTION update_timestamp();
+-- ---------------------------------------------
+-- [5] 트리거 적용 (updated_at 자동 갱신)
+-- ---------------------------------------------
 
 -- 시연용 기기 데이터
 INSERT INTO devices (serial_no, model_name, firmware_version) VALUES ('A304-DEV-0001', 'OrbitCare-V1', 'v1.0');
+
+DO $$
+DECLARE
+    t text;
+BEGIN
+    FOR t IN 
+        SELECT table_name 
+        FROM information_schema.tables 
+        WHERE table_schema = 'orbit' 
+          AND table_type = 'BASE TABLE'
+          AND table_name NOT IN ('ai_img_result') -- updated_at 컬럼이 없는 테이블은 제외
+    LOOP
+        EXECUTE format('CREATE TRIGGER update_%I_modtime BEFORE UPDATE ON orbit.%I FOR EACH ROW EXECUTE FUNCTION orbit.update_timestamp()', t, t);
+    END LOOP;
+END;
+$$;
