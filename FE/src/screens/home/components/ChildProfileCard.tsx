@@ -1,19 +1,19 @@
 import { Text } from '@/components/common';
-import { COLORS, SIZES } from '@/constants';
+import { SIZES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
-  cardShadow,
   center,
   createResponsiveStyles,
   flex1,
   flexRow,
   fontSize,
   mb,
-  ml,
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Image, View } from 'react-native';
+import { SectionTitle } from './SectionTitle';
 
 interface ChildProfile {
   childId: string;
@@ -30,58 +30,68 @@ interface ChildProfileCardProps {
 
 export function ChildProfileCard({ profile }: ChildProfileCardProps) {
   const { scale, verticalScale, fontScale } = useResponsive();
+  const { theme } = useTheme();
 
   const styles = createResponsiveStyles(
     {
       container: [mb(verticalScale(SIZES.spacing.lg))],
-      sectionTitle: [
-        fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.text },
-        mb(scale(SIZES.spacing.md)),
-      ],
       card: [
         {
-          backgroundColor: '#FFFFFF',
-          borderRadius: scale(SIZES.borderRadius.lg),
-          padding: scale(SIZES.spacing.lg),
-          ...cardShadow,
+          backgroundColor: theme.backgroundProfileCard,
+          borderWidth: 1,
+          borderColor: theme.cardBorder,
+          borderRadius: scale(32),
+          padding: scale(20),
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -1 },
+          shadowOpacity: 0.05,
+          shadowRadius: 2,
+          elevation: 2,
         },
       ],
-      cardContent: [flexRow, { gap: scale(SIZES.spacing.lg) }],
+      cardContent: [flexRow, { gap: scale(20) }],
       profileImage: [
         {
-          width: scale(80),
-          height: scale(80),
-          borderRadius: scale(40),
-          backgroundColor: COLORS.primary + '10',
+          width: 64,
+          height: 64,
+          borderRadius: 32,
+          backgroundColor: theme.backgroundCard,
+          borderWidth: 2,
+          borderColor: theme.primary,
+          overflow: 'hidden' as const,
         },
       ],
       profileInfo: [flex1],
       childName: [
-        fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.primary },
-        mb(scale(SIZES.spacing.sm)),
-        ml(scale(SIZES.spacing.sm)),
+        fontSize(fontScale(20)),
+        { color: theme.text },
+        mb(scale(8)),
       ],
       notesContainer: [
         flexRow,
         {
           flexWrap: 'wrap' as const,
-          gap: scale(SIZES.spacing.sm),
+          gap: scale(8),
         },
       ],
       noteChip: [
         {
-          backgroundColor: COLORS.accent,
-          borderRadius: scale(SIZES.borderRadius.md),
-          paddingHorizontal: scale(12),
+          backgroundColor: theme.tagBg,
+          borderWidth: 1,
+          borderColor: theme.tagBorder,
+          borderRadius: 999,
+          paddingHorizontal: scale(10),
           paddingVertical: scale(4),
-          
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 1 },
+          shadowOpacity: 0.05,
+          shadowRadius: 1,
+          elevation: 1,
         },
       ],
       noteText: [
-        fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.primary },
+        fontSize(fontScale(10)),
+        { color: theme.tagText },
       ],
     },
     { scale, verticalScale, fontScale }
@@ -89,14 +99,14 @@ export function ChildProfileCard({ profile }: ChildProfileCardProps) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle} fontWeight="bold">우리 아이 프로필</Text>
+      <SectionTitle title="우리 아이 프로필" />
       <View style={styles.card}>
         <View style={styles.cardContent}>
           {profile.profileImage ? (
             <Image source={{ uri: profile.profileImage }} style={styles.profileImage} />
           ) : (
             <View style={[styles.profileImage, center]}>
-              <Ionicons name="person" size={scale(40)} color={COLORS.primary} />
+              <Ionicons name="person" size={32} color={theme.iconDefault} />
             </View>
           )}
           <View style={styles.profileInfo}>
@@ -108,7 +118,7 @@ export function ChildProfileCard({ profile }: ChildProfileCardProps) {
               <View style={styles.notesContainer}>
                 {profile.notes.map((note, index) => (
                   <View key={index} style={styles.noteChip}>
-                    <Text style={styles.noteText} fontWeight="medium">{note}</Text>
+                    <Text style={styles.noteText} fontWeight="bold">{note}</Text>
                   </View>
                 ))}
               </View>

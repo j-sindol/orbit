@@ -1,11 +1,12 @@
-import { COLORS, ROUTES } from '@/constants';
-import { useRegistrationStore } from '@/store/registrationStore';
+import { ROUTES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { HomeScreen, ReportScreen, SettingsScreen } from '@/screens';
+import { useRegistrationStore } from '@/store/registrationStore';
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useNavigation } from '@react-navigation/native';
 import React from 'react';
 import { Platform } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MainTabParamList } from '../types';
 
@@ -14,6 +15,7 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 export function MainTabNavigator() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+  const { theme } = useTheme();
   const { deviceRegistered, childProfileRegistered } = useRegistrationStore();
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
 
@@ -21,12 +23,16 @@ export function MainTabNavigator() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.primary + '80',
+        tabBarActiveTintColor: theme.tabBarActive,
+        tabBarInactiveTintColor: theme.tabBarInactive,
         tabBarShowLabel: false,
         tabBarStyle: {
+          backgroundColor: theme.tabBarBackground,
+          borderTopColor: theme.tabBarBorder,
+          borderTopWidth: 1,
+          paddingHorizontal: 32,
           paddingTop: Platform.OS === 'android' ? 6 : 4,
-          paddingBottom: insets.bottom ? 16 : 20,
+          paddingBottom: insets.bottom ? 16 : 40,
           height: Platform.OS === 'android' ? 70 : 80,
         },
         tabBarItemStyle: {

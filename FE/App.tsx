@@ -1,14 +1,15 @@
 import { COLORS } from '@/constants';
+import { ThemeProvider } from '@/context/ThemeContext';
 import { AppNavigator } from '@/navigation';
 import { SplashScreen } from '@/screens';
 import { useAuthStore } from '@/store';
+import { useThemeStore } from '@/store/themeStore';
 import { useFonts } from 'expo-font';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Appearance, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-
 const WEB_APP_MAX_WIDTH = 428;
 
 // Pretendard (로컬 OTF — expo-font가 웹/네이티브에서 안정적으로 적용)
@@ -70,6 +71,13 @@ export default function App() {
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
+    const sub = Appearance.addChangeListener(({ colorScheme }) => {
+      useThemeStore.setState({ systemColorScheme: colorScheme });
+    });
+    return () => sub.remove();
+  }, []);
+  
+  useEffect(() => {
     if (fontError) setIsReady(true);
   }, [fontError]);
 
@@ -105,6 +113,8 @@ export default function App() {
           }
 
           await hydrate();
+          await useThemeStore.getState().hydrate();  // 추가
+          if (!cancelled) setIsReady(true);
           if (!cancelled) setIsReady(true);
         }
       } catch (e) {
@@ -152,15 +162,17 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <View
-        style={[styles.container, isWeb && styles.containerWeb]}
-        onLayout={onLayoutRootView}
-      >
-        <View style={[styles.inner, isWeb && appWidth != null && { width: appWidth }]}>
-          <AppNavigator />
+      <ThemeProvider>
+        <View
+          style={[styles.container, isWeb && styles.containerWeb]}
+          onLayout={onLayoutRootView}
+        >
+          <View style={[styles.inner, isWeb && appWidth != null && { width: appWidth }]}>
+            <AppNavigator />
+          </View>
+          <StatusBar style="auto" />
         </View>
-        <StatusBar style="auto" />
-      </View>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

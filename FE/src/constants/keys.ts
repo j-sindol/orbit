@@ -10,4 +10,5 @@ export const ASYNC_STORAGE_KEYS = {
     TOKEN_ISSUED_AT: 'token_issued_at',
     NICKNAME: 'nickname',
     PASSWORD_LENGTH: 'password_length',
+    THEME : 'theme',
 } as const;

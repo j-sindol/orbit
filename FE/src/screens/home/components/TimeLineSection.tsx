@@ -1,5 +1,6 @@
 import { Text } from '@/components/common';
-import { COLORS, FONTS, SIZES } from '@/constants';
+import { FONTS, SIZES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
   alignCenter,
@@ -15,6 +16,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { SectionTitle } from './SectionTitle';
 
 export interface TimelineEvent {
   hour: string;
@@ -35,6 +37,7 @@ export function TimelineSection({
   showTimeCaption = true,
 }: TimelineSectionProps) {
   const { scale, verticalScale, fontScale } = useResponsive();
+  const { theme } = useTheme();
   const [currentTime, setCurrentTime] = useState('');
 
   useEffect(() => {
@@ -55,34 +58,49 @@ export function TimelineSection({
   const styles = createResponsiveStyles(
     {
       container: [],
-      header: [flexRow, justifyBetween, alignCenter, mb(scale(SIZES.spacing.md))],
-      headerNoCaption: [mb(scale(SIZES.spacing.md))],
-      sectionTitle: [
-        fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.text },
+      header: [
+        flexRow,
+        justifyBetween,
+        { alignItems: 'flex-end' as const },
+        mb(scale(SIZES.spacing.md)),
       ],
-      timeText: [fontSize(fontScale(SIZES.fontSize.small)), { color: COLORS.secondary }],
-      emptyTimeline: [center, py(verticalScale(SIZES.spacing.xl * 2))],
+      headerNoCaption: [mb(scale(SIZES.spacing.md))],
+      timeText: [
+        fontSize(fontScale(10)),
+        { color: theme.textMuted, fontWeight: '700' as const },
+      ],
+      emptyTimeline: [
+        center,
+        {
+          backgroundColor: theme.backgroundCard,
+          borderWidth: 2,
+          borderStyle: 'dashed' as const,
+          borderColor: '#e2e8f0',
+          borderRadius: scale(32),
+          paddingVertical: verticalScale(56),
+          paddingHorizontal: scale(24),
+        },
+      ],
       emptyText: [
-        fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.secondary, textAlign: 'center' as const },
+        fontSize(fontScale(SIZES.fontSize.small)),
+        { color: theme.textMuted, textAlign: 'center' as const },
       ],
       lockedOverlay: [
         center,
         py(scale(SIZES.spacing.xl)),
         {
-          backgroundColor: COLORS.secondary + '10',
+          backgroundColor: theme.textSecondary + '15',
           borderRadius: scale(SIZES.borderRadius.lg),
         },
       ],
       timelineCard: [
         {
-          backgroundColor: '#FFFFFF',
+          backgroundColor: theme.backgroundCard,
           borderRadius: scale(20),
           padding: scale(SIZES.spacing.md),
           marginBottom: scale(SIZES.spacing.md),
           borderWidth: 2,
-          borderColor: COLORS.accent,
+          borderColor: theme.cardBorder,
         },
         cardShadow,
       ],
@@ -101,7 +119,7 @@ export function TimelineSection({
       timelineEventTime: [
         fontSize(fontScale(SIZES.fontSize.normal)),
         {
-          color: COLORS.secondary,
+          color: theme.textSecondary,
           marginBottom: scale(4),
           fontFamily: FONTS.reportHandwriting,
           fontWeight: '600' as const,
@@ -110,7 +128,7 @@ export function TimelineSection({
       timelineEventText: [
         fontSize(fontScale(SIZES.fontSize.large)),
         {
-          color: COLORS.text,
+          color: theme.text,
           lineHeight: fontScale(SIZES.fontSize.large) * 1.4,
           fontFamily: FONTS.reportHandwriting,
           fontWeight: '600' as const,
@@ -125,14 +143,12 @@ export function TimelineSection({
   return (
     <View style={styles.container}>
       <View style={showTimeCaption ? styles.header : styles.headerNoCaption}>
-        <Text style={styles.sectionTitle} fontWeight="bold">
-          타임라인
-        </Text>
+        <SectionTitle title="타임라인" noMargin />
         {showTimeCaption && <Text style={styles.timeText}>{currentTime}</Text>}
       </View>
       {!isFullyRegistered ? (
         <View style={styles.lockedOverlay}>
-          <Ionicons name="lock-closed" size={scale(24)} color={COLORS.secondary} />
+          <Ionicons name="lock-closed" size={scale(24)} color={theme.textSecondary} />
         </View>
       ) : hasEvents ? (
         events.map((evt, index) => (
@@ -147,7 +163,7 @@ export function TimelineSection({
         ))
       ) : (
         <View style={styles.emptyTimeline}>
-          <Ionicons name="time-outline" size={scale(48)} color={COLORS.secondary} />
+          <Ionicons name="calendar-outline" size={scale(60)} color={theme.textMuted} style={{ opacity: 0.2, marginBottom: scale(12) }} />
           <Text style={styles.emptyText}>아직 생성된 타임라인이 없습니다.</Text>
         </View>
       )}
