@@ -43,7 +43,7 @@ class TextChatResponse(BaseModel):
 
 # (임시) 데일리 리포트 요청 스키마
 class DailyReportRequest(BaseModel):
-    device_id: str
+    user_id: str
     date: str = Field(..., description="Report date (e.g., 2026-01-26)")
     log_data: Any = Field(
         ..., description="Conversation logs/metadata as JSON"
@@ -54,7 +54,7 @@ class DailyReportRequest(BaseModel):
 class DailyReportResponse(BaseModel):
     received_at: str
     responded_at: str
-    device_id: str
+    user_id: str
     date: str
     report_text: str
 

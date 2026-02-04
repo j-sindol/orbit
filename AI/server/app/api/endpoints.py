@@ -49,19 +49,35 @@ def get_chat_history_repo(request: Request):
     return chat_repo
 
 
-def _extract_messages_from_history(history: object) -> list[tuple[str, str]]:
+def _messages_from_history_pairs(
+    history: object, *, max_pairs: int = 20
+) -> list[tuple[str, str]]:
+    """
+    history expected format:
+      [{"user": "...", "ai": "..."}, ...]
+    """
     if not isinstance(history, list):
         return []
+
+    pairs = history[-max_pairs:]
     messages: list[tuple[str, str]] = []
-    for item in history:
+    for item in pairs:
         if not isinstance(item, dict):
             continue
+
         user = item.get("user")
         ai = item.get("ai")
-        if isinstance(user, str) and user:
-            messages.append(("user", user))
-        if isinstance(ai, str) and ai:
-            messages.append(("assistant", ai))
+
+        if isinstance(user, str):
+            user = user.strip()
+            if user:
+                messages.append(("user", user))
+
+        if isinstance(ai, str):
+            ai = ai.strip()
+            if ai:
+                messages.append(("assistant", ai))
+
     return messages
 
 
@@ -90,12 +106,12 @@ async def chat_text_process(
 
         incoming_history = request.history
         if incoming_history is not None:
-            messages = _extract_messages_from_history(incoming_history)
+            messages = _messages_from_history_pairs(incoming_history)
         else:
             history = chat_repo.load_recent_by_device(
                 device_id=device_id, limit=5
             )
-            messages = _extract_messages_from_history(history)
+            messages = _messages_from_history_pairs(history)
 
         messages.append(("user", request.user_text))
 
@@ -160,10 +176,10 @@ async def chat_text_stream(
 
     incoming_history = request.history
     if incoming_history is not None:
-        messages = _extract_messages_from_history(incoming_history)
+        messages = _messages_from_history_pairs(incoming_history)
     else:
         history = chat_repo.load_recent_by_device(device_id=device_id, limit=5)
-        messages = _extract_messages_from_history(history)
+        messages = _messages_from_history_pairs(history)
     messages.append(("user", request.user_text))
 
     system_instruction = await memory_service.build_system_instruction(

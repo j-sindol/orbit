@@ -19,7 +19,7 @@ async def create_daily_report(
         )
 
     report_text = await generate_daily_report_text(
-        device_id=payload.device_id,
+        user_id=payload.user_id,
         date=payload.date,
         llm_service=llm_service,
         log_data=payload.log_data,
@@ -31,7 +31,7 @@ async def create_daily_report(
     return DailyReportResponse(
         received_at=received_at,
         responded_at=responded_at,
-        device_id=payload.device_id,
+        user_id=payload.user_id,
         date=payload.date,
         report_text=report_text,
     )

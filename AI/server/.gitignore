@@ -192,3 +192,5 @@ image_captioning.md
 image_describe_api_test.py
 ltm_smoke_test.py
 ERD.md
+daily_report_temp.py
+chat_history_repo_temp.py

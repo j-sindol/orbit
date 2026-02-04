@@ -12,9 +12,7 @@ def _history_path() -> Path:
     return server_root / "history" / "chat_history.json"
 
 
-def load_chat_history(
-    *, device_id: Optional[str] = None
-) -> List[Dict[str, str]]:
+def load_chat_history() -> List[Dict[str, str]]:
     path = _history_path()
     if not path.exists():
         return []
@@ -31,26 +29,47 @@ def load_chat_history(
     for item in raw:
         if not isinstance(item, dict):
             continue
-        if isinstance(device_id, str) and device_id:
-            stored_device_id = item.get("device_id")
-            if not isinstance(stored_device_id, str) or not stored_device_id:
-                stored_device_id = item.get("user_id")
-            normalized = (
-                stored_device_id
-                if isinstance(stored_device_id, str)
-                else "local"
-            )
-            if normalized != device_id:
-                continue
         user = item.get("user")
         ai = item.get("ai")
         if isinstance(user, str) and isinstance(ai, str):
-            items.append(
-                {
-                    "user": user.strip(),
-                    "ai": ai.strip(),
-                }
-            )
+            items.append({"user": user, "ai": ai})
+    return items
+
+
+def _extract_chat_history_from_log_data(log_data: Any) -> List[Dict[str, str]]:
+    if not isinstance(log_data, dict):
+        return []
+    chat_history = log_data.get("chat_history")
+    if not isinstance(chat_history, list):
+        return []
+
+    items: List[Dict[str, str]] = []
+    for item in chat_history:
+        if not isinstance(item, dict):
+            continue
+        user = item.get("user")
+        ai = item.get("ai")
+        if isinstance(user, str) and isinstance(ai, str):
+            items.append({"user": user, "ai": ai})
+    return items
+
+
+def _extract_image_captions_from_log_data(
+    log_data: Any,
+) -> List[Dict[str, str]]:
+    if not isinstance(log_data, dict):
+        return []
+    image_caption = log_data.get("image_caption")
+    if not isinstance(image_caption, list):
+        return []
+
+    items: List[Dict[str, str]] = []
+    for item in image_caption:
+        if not isinstance(item, dict):
+            continue
+        full_text = item.get("full_text")
+        if isinstance(full_text, str) and full_text.strip():
+            items.append({"full_text": full_text.strip()})
     return items
 
 
@@ -80,8 +99,29 @@ def _build_conversation_text(
     return text[-max_chars:]
 
 
+def _build_image_caption_text(
+    captions: List[Dict[str, str]],
+    *,
+    max_items: int = 20,
+    max_chars: int = 3000,
+) -> str:
+    if not captions:
+        return ""
+
+    selected = captions[-max_items:]
+    lines: List[str] = []
+    for item in selected:
+        full_text = item.get("full_text", "")
+        if full_text:
+            lines.append(f"- {full_text}")
+    text = "\n".join(lines).strip()
+    if len(text) <= max_chars:
+        return text
+    return text[-max_chars:]
+
+
 def _build_daily_report_prompt(
-    *, device_id: str, date: str, conversation_text: str
+    *, user_id: str, date: str, conversation_text: str
 ) -> str:
     return (
         "너는 부모에게 전달할 '아이 일일 리포트' 작성 도우미다.\n"
@@ -101,7 +141,7 @@ def _build_daily_report_prompt(
         "- ...\n\n"
         "[부모를 위한 대화 제안]\n"
         "- ...\n\n"
-        f"메타정보: device_id={device_id}, date={date}\n\n"
+        f"메타정보: user_id={user_id}, date={date}\n\n"
         "대화 기록:\n"
         f"{conversation_text}\n"
     )
@@ -109,22 +149,38 @@ def _build_daily_report_prompt(
 
 async def generate_daily_report_text(
     *,
-    device_id: str,
+    user_id: str,
     date: str,
     llm_service: LLMHandler,
     log_data: Optional[Any] = None,
 ) -> str:
-    del log_data
-    history = load_chat_history(device_id=device_id)
+    history = (
+        _extract_chat_history_from_log_data(log_data)
+        if log_data is not None
+        else []
+    )
+    if not history:
+        history = load_chat_history()
     conversation_text = _build_conversation_text(history)
     if not conversation_text:
         return "대화 기록이 없어 일일 리포트를 생성할 수 없습니다."
 
+    captions = (
+        _extract_image_captions_from_log_data(log_data)
+        if log_data is not None
+        else []
+    )
+    captions_text = _build_image_caption_text(captions)
+
     prompt = _build_daily_report_prompt(
-        device_id=device_id,
+        user_id=user_id,
         date=date,
         conversation_text=conversation_text,
     )
+    if captions_text:
+        prompt = (
+            prompt.strip() + "\n\n" + "이미지 캡션:\n" + captions_text + "\n"
+        )
 
     report_text = await llm_service.generate_response(prompt)
     if isinstance(report_text, str) and report_text.strip():
