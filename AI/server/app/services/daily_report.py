@@ -12,14 +12,9 @@ def _history_path() -> Path:
     return server_root / "history" / "chat_history.json"
 
 
-def _clean_text(text: str) -> str:
-    cleaned = text.strip()
-    if cleaned.startswith("&"):
-        cleaned = cleaned.lstrip("&").strip()
-    return cleaned
-
-
-def load_chat_history() -> List[Dict[str, str]]:
+def load_chat_history(
+    *, device_id: Optional[str] = None
+) -> List[Dict[str, str]]:
     path = _history_path()
     if not path.exists():
         return []
@@ -36,10 +31,26 @@ def load_chat_history() -> List[Dict[str, str]]:
     for item in raw:
         if not isinstance(item, dict):
             continue
+        if isinstance(device_id, str) and device_id:
+            stored_device_id = item.get("device_id")
+            if not isinstance(stored_device_id, str) or not stored_device_id:
+                stored_device_id = item.get("user_id")
+            normalized = (
+                stored_device_id
+                if isinstance(stored_device_id, str)
+                else "local"
+            )
+            if normalized != device_id:
+                continue
         user = item.get("user")
         ai = item.get("ai")
         if isinstance(user, str) and isinstance(ai, str):
-            items.append({"user": _clean_text(user), "ai": _clean_text(ai)})
+            items.append(
+                {
+                    "user": user.strip(),
+                    "ai": ai.strip(),
+                }
+            )
     return items
 
 
@@ -70,7 +81,7 @@ def _build_conversation_text(
 
 
 def _build_daily_report_prompt(
-    *, user_id: str, date: str, conversation_text: str
+    *, device_id: str, date: str, conversation_text: str
 ) -> str:
     return (
         "너는 부모에게 전달할 '아이 일일 리포트' 작성 도우미다.\n"
@@ -90,7 +101,7 @@ def _build_daily_report_prompt(
         "- ...\n\n"
         "[부모를 위한 대화 제안]\n"
         "- ...\n\n"
-        f"메타정보: user_id={user_id}, date={date}\n\n"
+        f"메타정보: device_id={device_id}, date={date}\n\n"
         "대화 기록:\n"
         f"{conversation_text}\n"
     )
@@ -98,19 +109,19 @@ def _build_daily_report_prompt(
 
 async def generate_daily_report_text(
     *,
-    user_id: str,
+    device_id: str,
     date: str,
     llm_service: LLMHandler,
     log_data: Optional[Any] = None,
 ) -> str:
     del log_data
-    history = load_chat_history()
+    history = load_chat_history(device_id=device_id)
     conversation_text = _build_conversation_text(history)
     if not conversation_text:
         return "대화 기록이 없어 일일 리포트를 생성할 수 없습니다."
 
     prompt = _build_daily_report_prompt(
-        user_id=user_id,
+        device_id=device_id,
         date=date,
         conversation_text=conversation_text,
     )

@@ -1,4 +1,6 @@
-from collections.abc import Iterable, Mapping
+import asyncio
+import mimetypes
+import urllib.request
 from typing import Iterator, List, Literal, Optional, Tuple
 
 from google import genai
@@ -33,6 +35,53 @@ class LLMHandler:
             http_options={"base_url": self.base_url},
         )
 
+    def _resolve_system_instruction(
+        self, system_instruction: Optional[str]
+    ) -> str:
+        return (
+            self.system_instruction
+            if system_instruction is None
+            else system_instruction
+        )
+
+    def _build_contents(
+        self,
+        *,
+        text: str,
+        messages: Optional[List[Tuple[Literal["user", "assistant"], str]]],
+    ) -> List[types.Content]:
+        if messages:
+            contents: List[types.Content] = []
+            for role, content in messages:
+                mapped_role = "model" if role == "assistant" else role
+                contents.append(
+                    types.Content(
+                        role=mapped_role,
+                        parts=[types.Part.from_text(text=content)],
+                    )
+                )
+            return contents
+
+        return [
+            types.Content(
+                role="user",
+                parts=[types.Part.from_text(text=text)],
+            )
+        ]
+
+    def _build_config(
+        self, *, system_instruction: str
+    ) -> types.GenerateContentConfig:
+        return types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            safety_settings=[
+                types.SafetySetting(
+                    category=types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+                    threshold=types.HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
+                ),
+            ],
+        )
+
     async def generate_response(
         self,
         text: str,
@@ -44,40 +93,72 @@ class LLMHandler:
         if self.model is None or not self.model_name:
             return "테스트: 코코의 대답 (LLM 결과)"
 
-        resolved_system_instruction = (
-            self.system_instruction
-            if system_instruction is None
-            else system_instruction
+        resolved_system_instruction = self._resolve_system_instruction(
+            system_instruction
         )
-
-        if messages:
-            contents = []
-            for role, content in messages:
-                mapped_role = "model" if role == "assistant" else role
-                contents.append(
-                    types.Content(
-                        role=mapped_role,
-                        parts=[types.Part.from_text(text=content)],
-                    )
-                )
-        else:
-            contents = [
-                types.Content(
-                    role="user",
-                    parts=[types.Part.from_text(text=text)],
-                )
-            ]
+        contents = self._build_contents(text=text, messages=messages)
 
         response = self.model.models.generate_content(
             model=self.model_name,
-            config=types.GenerateContentConfig(
-                system_instruction=resolved_system_instruction,
-                safety_settings=[
-                    types.SafetySetting(
-                        category=types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-                        threshold=types.HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
-                    ),
+            config=self._build_config(
+                system_instruction=resolved_system_instruction
+            ),
+            contents=contents,
+        )
+        return response.text
+
+    async def generate_response_with_image_uri(
+        self,
+        *,
+        prompt: str,
+        image_uri: str,
+        system_instruction: Optional[str] = None,
+    ) -> str:
+        if self.model is None or not self.model_name:
+            return "테스트: 이미지 설명 결과 (LLM 결과)"
+
+        resolved_system_instruction = self._resolve_system_instruction(
+            system_instruction
+        )
+
+        mime_type, _ = mimetypes.guess_type(image_uri)
+        if not mime_type:
+            mime_type = "image/jpeg"
+
+        image_part = None
+        if hasattr(types.Part, "from_uri") and callable(
+            getattr(types.Part, "from_uri")
+        ):
+            try:
+                image_part = types.Part.from_uri(
+                    uri=image_uri, mime_type=mime_type
+                )
+            except Exception:
+                image_part = None
+
+        if image_part is None:
+
+            def _download() -> bytes:
+                with urllib.request.urlopen(image_uri, timeout=15) as resp:
+                    return resp.read()
+
+            data = await asyncio.to_thread(_download)
+            image_part = types.Part.from_bytes(data=data, mime_type=mime_type)
+
+        contents = [
+            types.Content(
+                role="user",
+                parts=[
+                    types.Part.from_text(text=prompt),
+                    image_part,
                 ],
+            )
+        ]
+
+        response = self.model.models.generate_content(
+            model=self.model_name,
+            config=self._build_config(
+                system_instruction=resolved_system_instruction
             ),
             contents=contents,
         )
@@ -116,38 +197,12 @@ class LLMHandler:
             yield "테스트: 코코의 대답 (LLM 결과)"
             return
 
-        resolved_system_instruction = (
-            self.system_instruction
-            if system_instruction is None
-            else system_instruction
+        resolved_system_instruction = self._resolve_system_instruction(
+            system_instruction
         )
-
-        if messages:
-            contents = []
-            for role, content in messages:
-                mapped_role = "model" if role == "assistant" else role
-                contents.append(
-                    types.Content(
-                        role=mapped_role,
-                        parts=[types.Part.from_text(text=content)],
-                    )
-                )
-        else:
-            contents = [
-                types.Content(
-                    role="user",
-                    parts=[types.Part.from_text(text=text)],
-                )
-            ]
-
-        config = types.GenerateContentConfig(
-            system_instruction=resolved_system_instruction,
-            safety_settings=[
-                types.SafetySetting(
-                    category=types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-                    threshold=types.HarmBlockThreshold.BLOCK_LOW_AND_ABOVE,
-                ),
-            ],
+        contents = self._build_contents(text=text, messages=messages)
+        config = self._build_config(
+            system_instruction=resolved_system_instruction
         )
 
         # Prefer streaming API if available in current google-genai version.
@@ -168,99 +223,27 @@ class LLMHandler:
 
         def _extract_text(chunk: object) -> str:
             def _get(obj: object, key: str) -> object:
-                if isinstance(obj, Mapping):
+                if isinstance(obj, dict):
                     return obj.get(key)
                 return getattr(obj, key, None)
-
-            def _as_iter(obj: object) -> Optional[Iterable]:
-                if obj is None:
-                    return None
-                if isinstance(obj, (str, bytes, bytearray)):
-                    return None
-                if isinstance(obj, Mapping):
-                    return None
-                if isinstance(obj, Iterable):
-                    return obj
-                return None
 
             direct = _get(chunk, "text")
             if isinstance(direct, str) and direct:
                 return direct
 
             candidates = _get(chunk, "candidates")
-            cand_iter = _as_iter(candidates)
-            if cand_iter is not None:
+            if isinstance(candidates, list):
                 texts: list[str] = []
-                for cand in cand_iter:
+                for cand in candidates:
                     content = _get(cand, "content")
                     parts = _get(content, "parts")
-                    part_iter = _as_iter(parts)
-                    if part_iter is None:
+                    if not isinstance(parts, list):
                         continue
-
-                    for part in part_iter:
-                        if isinstance(part, str) and part:
-                            texts.append(part)
-                            continue
-
+                    for part in parts:
                         t = _get(part, "text")
                         if isinstance(t, str) and t:
                             texts.append(t)
                 return "".join(texts)
-
-            def _deep_text(
-                obj: object, *, depth: int, out: list[str], seen: set[int]
-            ) -> None:
-                if depth <= 0 or obj is None:
-                    return
-                oid = id(obj)
-                if oid in seen:
-                    return
-                seen.add(oid)
-
-                if isinstance(obj, Mapping):
-                    for k, v in obj.items():
-                        if k == "text" and isinstance(v, str) and v:
-                            out.append(v)
-                        else:
-                            _deep_text(v, depth=depth - 1, out=out, seen=seen)
-                    return
-
-                it = _as_iter(obj)
-                if it is not None:
-                    for x in it:
-                        _deep_text(x, depth=depth - 1, out=out, seen=seen)
-                    return
-
-                if hasattr(obj, "model_dump") and callable(
-                    getattr(obj, "model_dump")
-                ):
-                    try:
-                        _deep_text(
-                            obj.model_dump(),
-                            depth=depth - 1,
-                            out=out,
-                            seen=seen,
-                        )
-                    except Exception:
-                        return
-                    return
-
-                if hasattr(obj, "to_dict") and callable(
-                    getattr(obj, "to_dict")
-                ):
-                    try:
-                        _deep_text(
-                            obj.to_dict(), depth=depth - 1, out=out, seen=seen
-                        )
-                    except Exception:
-                        return
-                    return
-
-            deep_out: list[str] = []
-            _deep_text(chunk, depth=4, out=deep_out, seen=set())
-            if deep_out:
-                return "".join(deep_out)
 
             return ""
 

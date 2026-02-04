@@ -26,6 +26,7 @@ interface AuthState {
   refreshTokens: () => Promise<boolean>;
   logout: () => Promise<void>;
   withdraw: () => Promise<void>;
+  updateNickname: (nickname: string) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -317,6 +318,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
     await usersApi.deleteMe(token);
     await useAuthStore.getState().logout();
+  },
+  updateNickname: async (nickname: string) => {
+    await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.NICKNAME, nickname);
+    set({ nickname });
   },
 }));
 

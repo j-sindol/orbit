@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 # (임시) 오디오 요청 스키마
 class ChatRequest(BaseModel):
-    user_id: str
+    device_id: str
     # Base64로 인코딩된 오디오 데이터 (긴 문자열이므로 예시 생략)
     audio_data: str = Field(
         ..., description="Base64 encoded audio string from user"
@@ -26,8 +26,11 @@ class ChatResponse(BaseModel):
 
 # (임시) 멀티턴 테스트용 텍스트 요청 스키마
 class TextChatRequest(BaseModel):
-    user_id: Optional[str] = None
-    user_text: str
+    device_id: Optional[str] = None
+    user_text: str = Field(..., description="User text")
+    history: Optional[Any] = Field(
+        None, description="Conversation chat history as JSON"
+    )
 
 
 # (임시) 멀티턴 테스트용 텍스트 반환 스키마
@@ -40,7 +43,7 @@ class TextChatResponse(BaseModel):
 
 # (임시) 데일리 리포트 요청 스키마
 class DailyReportRequest(BaseModel):
-    user_id: str
+    device_id: str
     date: str = Field(..., description="Report date (e.g., 2026-01-26)")
     log_data: Any = Field(
         ..., description="Conversation logs/metadata as JSON"
@@ -51,7 +54,7 @@ class DailyReportRequest(BaseModel):
 class DailyReportResponse(BaseModel):
     received_at: str
     responded_at: str
-    user_id: str
+    device_id: str
     date: str
     report_text: str
 
@@ -84,3 +87,25 @@ class TTSResponse(BaseModel):
     mime_type: str = "audio/wav"
     sample_rate: Optional[int] = None
     engine: Optional[str] = None
+
+
+class ImageDescribeRequest(BaseModel):
+    device_id: str
+    s3_url: str
+
+
+class ImageDescribeStartResponse(BaseModel):
+    job_id: str
+    status: str
+    received_at: str
+
+
+class ImageDescribeJobResponse(BaseModel):
+    job_id: str
+    status: str
+    received_at: str
+    started_at: Optional[str] = None
+    responded_at: Optional[str] = None
+    short_result_text: Optional[str] = None
+    full_result_text: Optional[str] = None
+    error: Optional[str] = None

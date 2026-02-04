@@ -48,35 +48,52 @@ def load_recent(limit: int = 5) -> List[Dict[str, Any]]:
         user = item.get("user")
         ai = item.get("ai")
         if isinstance(user, str) and isinstance(ai, str):
-            payload: Dict[str, Any] = {"user": user, "ai": ai}
+            payload: Dict[str, Any] = {
+                "user": user,
+                "ai": ai,
+            }
             timestamp = item.get("timestamp")
             if isinstance(timestamp, str):
                 payload["timestamp"] = timestamp
-            user_id = item.get("user_id")
-            if isinstance(user_id, str) and user_id:
-                payload["user_id"] = user_id
+            device_id = item.get("device_id")
+            if not isinstance(device_id, str) or not device_id:
+                legacy_user_id = item.get("user_id")
+                device_id = (
+                    legacy_user_id
+                    if isinstance(legacy_user_id, str)
+                    else "local"
+                )
+            payload["device_id"] = device_id
             items.append(payload)
 
     return items[-limit:]
 
 
-def load_recent_by_user(
-    *, user_id: str, limit: int = 5
+def load_recent_by_device(
+    *, device_id: str, limit: int = 5
 ) -> List[Dict[str, Any]]:
-    if not user_id:
+    if not device_id:
         return load_recent(limit=limit)
 
     items = load_recent(limit=10_000)
     filtered: List[Dict[str, Any]] = []
     for item in items:
-        item_user_id = item.get("user_id")
-        normalized = item_user_id if isinstance(item_user_id, str) else "local"
-        if normalized == user_id:
+        item_device_id = item.get("device_id")
+        normalized = (
+            item_device_id if isinstance(item_device_id, str) else "local"
+        )
+        if normalized == device_id:
             filtered.append(item)
     return filtered[-limit:]
 
 
-def load_all(*, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
+def load_recent_by_user(
+    *, user_id: str, limit: int = 5
+) -> List[Dict[str, Any]]:
+    return load_recent_by_device(device_id=user_id, limit=limit)
+
+
+def load_all(*, device_id: Optional[str] = None) -> List[Dict[str, Any]]:
     path = _history_path()
     if not path.exists():
         return []
@@ -99,24 +116,33 @@ def load_all(*, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
         if not (isinstance(u, str) and isinstance(a, str)):
             continue
 
-        payload: Dict[str, Any] = {"user": u, "ai": a}
+        payload: Dict[str, Any] = {
+            "user": u,
+            "ai": a,
+        }
         ts = item.get("timestamp")
         if isinstance(ts, str) and ts:
             payload["timestamp"] = ts
 
-        uid = item.get("user_id")
-        normalized_uid = uid if isinstance(uid, str) and uid else "local"
-        payload["user_id"] = normalized_uid
+        did = item.get("device_id")
+        if not isinstance(did, str) or not did:
+            legacy_uid = item.get("user_id")
+            did = (
+                legacy_uid
+                if isinstance(legacy_uid, str) and legacy_uid
+                else "local"
+            )
+        payload["device_id"] = did
 
         items.append(payload)
 
-    if user_id:
-        return [x for x in items if x.get("user_id") == user_id]
+    if device_id:
+        return [x for x in items if x.get("device_id") == device_id]
     return items
 
 
 def append_exchange(
-    user_text: str, ai_text: str, *, user_id: str = "local"
+    user_text: str, ai_text: str, *, device_id: str = "local"
 ) -> None:
     """
     (임시) 대화 기록 저장
@@ -128,11 +154,7 @@ def append_exchange(
     path = _history_path()
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    normalized_ai_text = ai_text
-    if isinstance(normalized_ai_text, str):
-        stripped = normalized_ai_text.lstrip()
-        if stripped and not stripped.startswith("&"):
-            normalized_ai_text = "& " + normalized_ai_text
+    normalized_ai_text = ai_text if isinstance(ai_text, str) else ""
 
     print(
         f"[CHAT_HISTORY] append user={user_text[:20]!r} ai={normalized_ai_text[:20]!r} len={len(normalized_ai_text)}"
@@ -155,7 +177,7 @@ def append_exchange(
                 "user": user_text,
                 "ai": normalized_ai_text,
                 "timestamp": timestamp,
-                "user_id": user_id or "local",
+                "device_id": device_id or "local",
             }
         )
 

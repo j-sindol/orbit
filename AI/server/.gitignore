@@ -188,4 +188,7 @@ vendor/
 daily.md
 history.md
 multi.md
+image_captioning.md
+image_describe_api_test.py
 ltm_smoke_test.py
+ERD.md

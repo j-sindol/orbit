@@ -1,8 +1,11 @@
 import { Text } from '@/components/common';
 import { COLORS, FONTS, SIZES } from '@/constants';
-import { formatDateKey, getMockReports } from '@/data/mockReports';
+import { DEFAULT_TIMELINE_EVENTS, formatDateKey } from '@/data/mockReports';
 import { useResponsive } from '@/hooks/useResponsive';
 import { TimelineSection } from '@/screens/home/components/TimeLineSection';
+import { reportsApi } from '@/services';
+import type { ApiError } from '@/services/api/client';
+import { useAuthStore } from '@/store/authStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { parseReportSections } from '@/utils/reportParser';
 import {
@@ -14,9 +17,10 @@ import {
   fontSize,
   mb,
   px,
-  py,
+  py
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import {
   addMonths,
   eachDayOfInterval,
@@ -27,8 +31,9 @@ import {
   subMonths,
 } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
@@ -43,7 +48,6 @@ function formatDisplayDate(date: Date): string {
   return format(date, 'yyyy년 M월 d일', { locale: ko });
 }
 
-const MOCK_REPORTS = getMockReports();
 const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
 function getCalendarDays(month: Date): (Date | null)[] {
@@ -62,19 +66,57 @@ export function ReportScreen() {
   const { scale, verticalScale, fontScale } = useResponsive();
   const { deviceRegistered, childProfileRegistered } = useRegistrationStore();
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
-
+  const navigation = useNavigation();
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
   const [reportSlideIndex, setReportSlideIndex] = useState(0);
+  const [reportText, setReportText] = useState<string | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [, setReportNotFound] = useState(false);
 
+  const accessToken = useAuthStore((s) => s.accessToken);
   const selectedKey = formatDateKey(selectedDate);
-  const reportData = MOCK_REPORTS[selectedKey];
   const calendarDays = useMemo(() => getCalendarDays(calendarMonth), [calendarMonth]);
+
+  const fetchReport = useCallback(async () => {
+    if (!accessToken) {
+      setReportText(null);
+      setReportLoading(false);
+      setReportNotFound(false);
+      return;
+    }
+    setReportLoading(true);
+    setReportNotFound(false);
+    try {
+      const res = await reportsApi.getReport(accessToken, selectedKey);
+      setReportText(res.report_text);
+    } catch (err) {
+      const apiErr = err as ApiError;
+      if (apiErr?.status === 404) {
+        setReportNotFound(true);
+        setReportText(null);
+      } else {
+        setReportText(null);
+      }
+    } finally {
+      setReportLoading(false);
+    }
+  }, [accessToken, selectedKey]);
+
+  useEffect(() => {
+    fetchReport();
+  }, [fetchReport]);
+
+  useEffect(() => {
+    setReportSlideIndex(0);
+  }, [selectedKey]);
+
   const reportSections = useMemo(
-    () => (reportData?.report ? parseReportSections(reportData.report) : []),
-    [reportData?.report]
+    () => (reportText ? parseReportSections(reportText) : []),
+    [reportText]
   );
+  const timelineEvents = reportText ? DEFAULT_TIMELINE_EVENTS : undefined;
 
   const goPrevSlide = () => {
     setReportSlideIndex((i) => Math.max(0, i - 1));
@@ -90,8 +132,31 @@ export function ReportScreen() {
         px(scale(SIZES.spacing.lg)),
         { paddingTop: verticalScale(SIZES.spacing.md), paddingBottom: scale(100) },
       ],
+      headerContainer: [
+        {
+          paddingTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(16),
+          paddingBottom: scale(16),
+          marginBottom: scale(SIZES.spacing.lg),
+        },
+      ],
       header: [
-        { alignItems: 'center' as const, marginBottom: scale(SIZES.spacing.lg) },
+        {
+          flexDirection: 'row' as const,
+          alignItems: 'center' as const,
+          justifyContent: 'center' as const,
+          paddingHorizontal: scale(16),
+        },
+        mb(scale(SIZES.spacing.md)),
+      ],
+      backButton: [
+        {
+          position: 'absolute' as const,
+          left: 0,
+          width: scale(24),
+          height: scale(24),
+          justifyContent: 'center' as const,
+          alignItems: 'center' as const,
+        },
       ],
       headerTitle: [
         fontSize(fontScale(SIZES.fontSize.xlarge)),
@@ -114,7 +179,7 @@ export function ReportScreen() {
       ],
       datePickerText: [
         fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.text, fontWeight: '600' as const },
+        { color: COLORS.text, fontWeight: '600' as const},
       ],
       imageBlock: [
         {
@@ -145,7 +210,11 @@ export function ReportScreen() {
       ],
       sectionTitle: [
         fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.text, marginBottom: scale(SIZES.spacing.md) },
+        {
+          color: COLORS.text,
+          marginTop: scale(SIZES.spacing.md),
+          marginBottom: scale(SIZES.spacing.md),
+        },
       ],
       reportSliderWrapper: {
         position: 'relative' as const,
@@ -302,7 +371,10 @@ export function ReportScreen() {
           zIndex: 10,
         },
       ],
-      timelineSectionWrapper: [mb(scale(SIZES.spacing.md))],
+      timelineSectionWrapper: [
+        mb(scale(SIZES.spacing.lg)),
+        { marginTop: verticalScale(SIZES.spacing.xl) },
+      ],
       modalOverlay: [
         flex1,
         { justifyContent: 'flex-end' as const, backgroundColor: 'rgba(0,0,0,0.4)' },
@@ -433,8 +505,17 @@ export function ReportScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>탐사 일지 모음집</Text>
+                <View style={styles.headerContainer}>
+          <View style={styles.header}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="chevron-back" size={scale(24)} color={COLORS.primary} />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>탐사 일지 모음집</Text>
+          </View>
         </View>
 
         <TouchableOpacity
@@ -448,22 +529,33 @@ export function ReportScreen() {
           <Ionicons name="calendar-outline" size={scale(22)} color={COLORS.primary} />
         </TouchableOpacity>
 
+        <Text style={styles.sectionTitle} fontWeight="bold">
+          {format(selectedDate, 'M월 d일', { locale: ko })}의 탐사일지
+        </Text>
+
         {isFullyRegistered && (
           <View style={styles.imageBlock}>
             <View style={styles.imagePlaceholder}>
               <Ionicons name="image-outline" size={scale(36)} color={COLORS.secondary} />
-              <Text style={[styles.imagePlaceholderText, { marginTop: scale(6) }]}>
+              <Text style={[styles.imagePlaceholderText, { marginTop: scale(8) }]}>
                 대표 이미지
               </Text>
             </View>
           </View>
         )}
 
-        <Text style={styles.sectionTitle} fontWeight="bold">
-          오늘의 탐사 일지
-        </Text>
         
-        {reportData?.report ? (
+        {reportLoading ? (
+          <View style={styles.reportEmpty}>
+            <View style={styles.reportCardLines}>
+              {[...Array(6)].map((_, i) => (
+                <View key={i} style={styles.reportCardLine} />
+              ))}
+            </View>
+            <ActivityIndicator size="large" color={COLORS.primary} style={{ marginVertical: scale(16) }} />
+            <Text style={styles.reportEmptyText}>불러오는 중...</Text>
+          </View>
+        ) : reportText ? (
           reportSections.length > 0 ? (
             <View style={styles.reportSliderWrapper}>
               <View style={styles.reportSlideContainer}>
@@ -589,7 +681,7 @@ export function ReportScreen() {
         <View style={styles.timelineSectionWrapper}>
           <TimelineSection
             isFullyRegistered={isFullyRegistered}
-            events={reportData?.timelineEvents}
+            events={timelineEvents}
             showTimeCaption={false}
           />
         </View>

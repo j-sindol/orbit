@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timezone
 
+from app.api.image_endpoints import router as image_router
 from app.api.reports import router as reports_router
 from app.api.schemas import (
     ChatRequest,
@@ -8,7 +9,6 @@ from app.api.schemas import (
     TextChatRequest,
     TextChatResponse,
 )
-from app.services.llm_chat_history import append_exchange, load_recent_by_user
 from app.services.llm_handler import LLMHandler
 from app.services.long_term_memory import memory_service
 from app.services.pipeline import process_chat
@@ -18,6 +18,7 @@ from fastapi.responses import StreamingResponse
 
 router = APIRouter()
 router.include_router(reports_router)
+router.include_router(image_router)
 
 
 def get_stt_service(request: Request) -> STTHandler:
@@ -38,10 +39,37 @@ def get_llm_service(request: Request) -> LLMHandler:
     return llm_service
 
 
+def get_chat_history_repo(request: Request):
+    chat_repo = getattr(request.app.state, "chat_history_repo", None)
+    if chat_repo is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Chat history repository is not initialized",
+        )
+    return chat_repo
+
+
+def _extract_messages_from_history(history: object) -> list[tuple[str, str]]:
+    if not isinstance(history, list):
+        return []
+    messages: list[tuple[str, str]] = []
+    for item in history:
+        if not isinstance(item, dict):
+            continue
+        user = item.get("user")
+        ai = item.get("ai")
+        if isinstance(user, str) and user:
+            messages.append(("user", user))
+        if isinstance(ai, str) and ai:
+            messages.append(("assistant", ai))
+    return messages
+
+
 @router.post("/chat/text_process", response_model=TextChatResponse)
 async def chat_text_process(
     request: TextChatRequest,
     llm_service: LLMHandler = Depends(get_llm_service),
+    chat_repo=Depends(get_chat_history_repo),
 ):
     """
     멀티턴 테스트용 텍스트 입력 라우터
@@ -58,20 +86,24 @@ async def chat_text_process(
     """
     try:
         received_at = datetime.now(timezone.utc).isoformat()
-        user_id = request.user_id or "local"
+        device_id = request.device_id or "local"
 
-        history = load_recent_by_user(user_id=user_id, limit=5)
-        messages = []
-        for item in history:
-            messages.append(("user", item["user"]))
-            messages.append(("assistant", item["ai"]))
+        incoming_history = request.history
+        if incoming_history is not None:
+            messages = _extract_messages_from_history(incoming_history)
+        else:
+            history = chat_repo.load_recent_by_device(
+                device_id=device_id, limit=5
+            )
+            messages = _extract_messages_from_history(history)
+
         messages.append(("user", request.user_text))
 
         system_instruction = await memory_service.build_system_instruction(
             base_system_instruction=getattr(
                 llm_service, "system_instruction", ""
             ),
-            user_id=user_id,
+            device_id=device_id,
             user_text=request.user_text,
             llm_service=llm_service,
         )
@@ -81,10 +113,13 @@ async def chat_text_process(
             messages=messages,
             system_instruction=system_instruction,
         )
-        append_exchange(request.user_text, ai_text, user_id=user_id)
+        ai_text = ai_text if isinstance(ai_text, str) else ""
+        chat_repo.append_exchange(
+            request.user_text, ai_text, device_id=device_id
+        )
 
         await memory_service.maybe_summarize_and_store(
-            user_id=user_id,
+            device_id=device_id,
             llm_service=llm_service,
             chunk_exchanges=5,
         )
@@ -105,6 +140,7 @@ async def chat_text_process(
 async def chat_text_stream(
     request: TextChatRequest,
     llm_service: LLMHandler = Depends(get_llm_service),
+    chat_repo=Depends(get_chat_history_repo),
 ):
     """
     멀티턴 테스트용 텍스트 입력 라우터 (스트리밍)
@@ -120,24 +156,26 @@ async def chat_text_stream(
         _type_: _description_
     """
     received_at = datetime.now(timezone.utc).isoformat()
-    user_id = request.user_id or "local"
+    device_id = request.device_id or "local"
 
-    history = load_recent_by_user(user_id=user_id, limit=5)
-    messages = []
-    for item in history:
-        messages.append(("user", item["user"]))
-        messages.append(("assistant", item["ai"]))
+    incoming_history = request.history
+    if incoming_history is not None:
+        messages = _extract_messages_from_history(incoming_history)
+    else:
+        history = chat_repo.load_recent_by_device(device_id=device_id, limit=5)
+        messages = _extract_messages_from_history(history)
     messages.append(("user", request.user_text))
 
     system_instruction = await memory_service.build_system_instruction(
         base_system_instruction=getattr(llm_service, "system_instruction", ""),
-        user_id=user_id,
+        device_id=device_id,
         user_text=request.user_text,
         llm_service=llm_service,
     )
 
     async def event_iter():
         full_text = ""
+        emitted_any = False
         try:
             if not hasattr(llm_service, "generate_response_stream"):
                 ai_text = ""
@@ -147,6 +185,8 @@ async def chat_text_stream(
                     messages=messages,
                     system_instruction=system_instruction,
                 ):
+                    if not emitted_any:
+                        emitted_any = True
                     if full_text and (not full_text.endswith((" ", "\n"))):
                         full_text += " "
                     full_text += sentence
@@ -158,10 +198,12 @@ async def chat_text_stream(
 
                 ai_text = full_text
 
-            append_exchange(request.user_text, ai_text, user_id=user_id)
+            chat_repo.append_exchange(
+                request.user_text, ai_text, device_id=device_id
+            )
 
             await memory_service.maybe_summarize_and_store(
-                user_id=user_id,
+                device_id=device_id,
                 llm_service=llm_service,
                 chunk_exchanges=5,
             )
@@ -190,6 +232,7 @@ async def chat_process(
     request: ChatRequest,
     stt_service: STTHandler = Depends(get_stt_service),
     llm_service: LLMHandler = Depends(get_llm_service),
+    chat_repo=Depends(get_chat_history_repo),
 ):
     """
     오디오 입력 - LLM - 오디오 생성 프로세스 라우터
@@ -211,6 +254,7 @@ async def chat_process(
             stt_service=stt_service,
             llm_service=llm_service,
             received_at=received_at,
+            chat_repo=chat_repo,
         )
         return response
     except Exception as e:

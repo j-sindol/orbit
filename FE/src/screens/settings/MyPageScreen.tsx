@@ -85,6 +85,10 @@ export function MyPageScreen() {
   const [isNicknameEditing, setIsNicknameEditing] = useState(false);
   const [nicknameValue, setNicknameValue] = useState(profile?.nickname ?? '');
   const [nicknameEditValue, setNicknameEditValue] = useState(profile?.nickname ?? '');
+  const [nicknameError, setNicknameError] = useState('');
+  const [saveAllSaving, setSaveAllSaving] = useState(false);
+  const [saveAllError, setSaveAllError] = useState('');
+  const updateNickname = useAuthStore((s) => s.updateNickname);
   useEffect(() => {
     if (profile?.nickname != null) {
       setNicknameValue(profile.nickname);
@@ -232,11 +236,15 @@ export function MyPageScreen() {
   
   const startNicknameEdit = () => {
     setNicknameEditValue(nicknameValue);
+    setNicknameError('');
     setIsNicknameEditing(true);
   };
   
+  /** 닉네임 필드 옆 "저장": 로컬에만 반영. 실제 서버 반영은 "내 정보 저장"에서 함 */
   const saveNickname = () => {
-    setNicknameValue(nicknameEditValue.trim() || nicknameValue);
+    const trimmed = nicknameEditValue.trim();
+    setNicknameValue(trimmed || nicknameValue);
+    setNicknameError('');
     setIsNicknameEditing(false);
   };
 
@@ -258,8 +266,10 @@ export function MyPageScreen() {
     setIsPasswordEditMode(false);
   };
 
-  const saveAllInfo = () => {
+  const saveAllInfo = async () => {
     setPwError('');
+    setNicknameError('');
+    setSaveAllError('');
     if (isPasswordEditMode && (currentPw || newPw || newPwConfirm)) {
       if (!currentPw.trim() || !newPw.trim() || !newPwConfirm.trim()) {
         setPwError('비밀번호 변경 시 세 칸 모두 입력해주세요.');
@@ -271,8 +281,52 @@ export function MyPageScreen() {
       }
       // TODO: 비밀번호 변경 API 호출
     }
-    // TODO: 닉네임 등 변경사항 API 저장
-    // 저장 후 필요하면: togglePasswordEditMode(); 등
+    const newNickname = (isNicknameEditing ? nicknameEditValue.trim() : nicknameValue).trim();
+    if (!newNickname) {
+      setNicknameError('닉네임을 입력해주세요.');
+      return;
+    }
+    if (newNickname.length > 50) {
+      setNicknameError('닉네임은 50자 이내로 입력해주세요.');
+      return;
+    }
+    const hasNicknameChange = newNickname !== (profile?.nickname ?? '');
+    if (!hasNicknameChange) {
+      // 변경 없으면 그냥 홈으로
+      navigation.navigate('MainTabs', { screen: 'Home' });
+      return;
+    }
+    let token = accessToken;
+    if (!token) {
+      const ok = await refreshTokens();
+      if (!ok) {
+        setSaveAllError('로그인이 만료되었습니다.');
+        return;
+      }
+      token = useAuthStore.getState().accessToken;
+    }
+    if (!token) {
+      setSaveAllError('로그인이 만료되었습니다.');
+      return;
+    }
+    setSaveAllSaving(true);
+    try {
+      await usersApi.updateMe(token, { nickname: newNickname });
+      setNicknameValue(newNickname);
+      setProfile((prev) => (prev ? { ...prev, nickname: newNickname } : null));
+      await updateNickname(newNickname);
+      if (isNicknameEditing) setIsNicknameEditing(false);
+      navigation.navigate('MainTabs', { screen: 'Home' });
+    } catch (err) {
+      const apiErr = err as { status?: number; data?: { detail?: string } };
+      const message =
+        apiErr?.data && typeof apiErr.data === 'object' && 'detail' in apiErr.data
+          ? String((apiErr.data as { detail?: string }).detail)
+          : '저장에 실패했습니다.';
+      setSaveAllError(message);
+    } finally {
+      setSaveAllSaving(false);
+    }
   };
 
   return (
@@ -436,7 +490,7 @@ export function MyPageScreen() {
                   <TextInput
                     style={styles.input}
                     value={nicknameEditValue}
-                    onChangeText={setNicknameEditValue}
+                    onChangeText={(text) => { setNicknameEditValue(text); setNicknameError(''); }}
                     placeholder="닉네임"
                     placeholderTextColor={COLORS.secondary}
                     autoCapitalize="none"
@@ -447,6 +501,9 @@ export function MyPageScreen() {
                 </>
               )}
             </View>
+            {nicknameError ? (
+              <Text style={[styles.hint, styles.hintError]}>{nicknameError}</Text>
+            ) : null}
           </View>
 
           {/* 생년월일 */}
@@ -460,8 +517,16 @@ export function MyPageScreen() {
           <Text style={styles.saveNotice} fontWeight="regular">
             변경 사항을 반영하려면 아래 &quot;내 정보 저장&quot; 버튼을 꼭 눌러주세요.
           </Text>
+          {saveAllError ? (
+            <Text style={[styles.hint, styles.hintError, { marginBottom: scale(8) }]}>{saveAllError}</Text>
+          ) : null}
           <View style={styles.bottomButton}>
-            <Button title="내 정보 저장" onPress={saveAllInfo} variant="primary" />
+            <Button
+              title={saveAllSaving ? '저장 중...' : '내 정보 저장'}
+              onPress={saveAllInfo}
+              variant="primary"
+              disabled={saveAllSaving}
+            />
           </View>
             </>
           ) : null}

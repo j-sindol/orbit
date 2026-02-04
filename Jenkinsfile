@@ -82,17 +82,14 @@ pipeline {
                     echo "[배포 시작] (Target: ${env.BRANCH_NAME})"
                     echo "========================================================"
 
-                    // .env 파일 생성
-                    withCredentials([file(credentialsId: 'backend-env', variable: 'ENV_FILE')]) {
-                        sh 'cp $ENV_FILE .env'
-                        echo "[설정] .env 파일 생성 완료"
-                    }
-
                     echo "[Docker] 배포 전 컨테이너 상태:"
                     sh 'docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}" || true'
 
-                    echo "[Docker] api 컨테이너만 새로 빌드"
-                    sh 'docker compose up -d --build api'
+                    // .env 파일 생성
+                    withCredentials([file(credentialsId: 'backend-env', variable: 'ENV_FILE')]) {
+                        sh 'APP_ENV_FILE="$ENV_FILE" docker compose up -d --build api'
+                        echo "[설정] Secret env 파일로 배포 완료"
+                    }
 
                     echo "[Docker] 배포 후 컨테이너 상태:"
                     sh 'docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"'

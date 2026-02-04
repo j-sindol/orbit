@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from app.api.schemas import ChatRequest, ChatResponse
-from app.services.llm_chat_history import append_exchange, load_recent_by_user
+from app.services.chat_history_repo import FileChatHistoryRepository
 from app.services.llm_handler import LLMHandler
 from app.services.long_term_memory import memory_service
 from app.services.stt_handler import STTHandler
@@ -16,6 +16,7 @@ async def process_chat(
     llm_service: LLMHandler,
     *,
     received_at: Optional[str] = None,
+    chat_repo: object = None,
 ) -> ChatResponse:
     """
     오디오 입력 - LLM - 오디오 생성 프로세스
@@ -39,7 +40,11 @@ async def process_chat(
 
     user_text = stt_service.transcribe(audio_file_obj)
 
-    history = load_recent_by_user(user_id=request.user_id or "local", limit=5)
+    device_id = request.device_id or "local"
+
+    repo = chat_repo if chat_repo is not None else FileChatHistoryRepository()
+
+    history = repo.load_recent_by_device(device_id=device_id, limit=5)
     messages = []
     for item in history:
         messages.append(("user", item["user"]))
@@ -48,7 +53,7 @@ async def process_chat(
 
     system_instruction = await memory_service.build_system_instruction(
         base_system_instruction=getattr(llm_service, "system_instruction", ""),
-        user_id=request.user_id or "local",
+        device_id=device_id,
         user_text=user_text,
         llm_service=llm_service,
     )
@@ -58,10 +63,11 @@ async def process_chat(
         messages=messages,
         system_instruction=system_instruction,
     )
-    append_exchange(user_text, ai_text, user_id=request.user_id or "local")
+    ai_text = ai_text if isinstance(ai_text, str) else ""
+    repo.append_exchange(user_text, ai_text, device_id=device_id)
 
     await memory_service.maybe_summarize_and_store(
-        user_id=request.user_id or "local",
+        device_id=device_id,
         llm_service=llm_service,
         chunk_exchanges=5,
     )

@@ -135,7 +135,7 @@ class LongTermMemoryService:
     async def retrieve(
         self,
         *,
-        user_id: str,
+        device_id: str,
         query_text: str,
         llm_service: LLMHandler,
         top_k: int = 3,
@@ -143,15 +143,30 @@ class LongTermMemoryService:
     ) -> List[RetrievedMemory]:
         rewritten = await self.rewrite_query(llm_service, query_text)
         q_emb = await self.embed_text(llm_service, rewritten)
+
+        where_primary = {"device_id": device_id}
+        where_legacy = {"user_id": device_id}
         try:
             result = self.collection.query(
                 query_embeddings=[q_emb],
                 n_results=max(1, int(top_k)),
-                where={"user_id": user_id},
+                where=where_primary,
                 include=["documents", "metadatas", "distances"],
             )
         except Exception:
             return []
+
+        docs = (result.get("documents") or [[]])[0]
+        if not docs:
+            try:
+                result = self.collection.query(
+                    query_embeddings=[q_emb],
+                    n_results=max(1, int(top_k)),
+                    where=where_legacy,
+                    include=["documents", "metadatas", "distances"],
+                )
+            except Exception:
+                return []
 
         docs = (result.get("documents") or [[]])[0]
         metas = (result.get("metadatas") or [[]])[0]
@@ -200,16 +215,16 @@ class LongTermMemoryService:
     async def maybe_summarize_and_store(
         self,
         *,
-        user_id: str,
+        device_id: str,
         llm_service: LLMHandler,
         chunk_exchanges: int = 5,
     ) -> None:
-        history = load_all(user_id=user_id)
+        history = load_all(device_id=device_id)
         if not history:
             return
 
         state = self._load_state()
-        user_state = state.get(user_id)
+        user_state = state.get(device_id)
         if not isinstance(user_state, dict):
             user_state = {}
 
@@ -234,9 +249,7 @@ class LongTermMemoryService:
             if isinstance(u, str) and u.strip():
                 conversation_lines.append(f"아이: {u.strip()}")
             if isinstance(a, str) and a.strip():
-                conversation_lines.append(
-                    f"AI: {a.strip().lstrip('&').strip()}"
-                )
+                conversation_lines.append(f"AI: {a.strip()}")
         conversation_text = "\n".join(conversation_lines).strip()
         if not conversation_text:
             return
@@ -282,11 +295,12 @@ class LongTermMemoryService:
                 return
 
         emb = await self.embed_text(llm_service, summary_text)
-        memory_id = f"{user_id}:{start}:{end}:{sha256(summary_text.encode('utf-8')).hexdigest()[:12]}"
+        memory_id = f"{device_id}:{start}:{end}:{sha256(summary_text.encode('utf-8')).hexdigest()[:12]}"
 
         metadata: Dict[str, Any] = {
             "timestamp": _now_iso(),
-            "user_id": user_id,
+            "device_id": device_id,
+            "user_id": device_id,
             "topics": ",".join(topics),
             "source": "chat_summary",
             "turn_start": int(start),
@@ -305,19 +319,19 @@ class LongTermMemoryService:
             return
 
         user_state["last_summarized_exchange_count"] = int(end)
-        state[user_id] = user_state
+        state[device_id] = user_state
         self._save_state(state)
 
     async def build_system_instruction(
         self,
         *,
         base_system_instruction: str,
-        user_id: str,
+        device_id: str,
         user_text: str,
         llm_service: LLMHandler,
     ) -> str:
         memories = await self.retrieve(
-            user_id=user_id,
+            device_id=device_id,
             query_text=user_text,
             llm_service=llm_service,
         )

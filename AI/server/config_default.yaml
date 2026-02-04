@@ -1,5 +1,5 @@
 # 기본 설정 값들만 정의
-project_name: "" # 프로젝트 이름
+project_name: "Kids AI Chatbot Server" # 프로젝트 이름
 device: "cuda" # cpu, cuda, mps
 cuda_visible_devices: "0" # GPU 인덱스
 
@@ -10,7 +10,7 @@ stt_params:
 llm_params:
   llm_model_name: gemini-2.0-flash-lite # 모델 이름
   base_url: https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com # api 호출용 url
-  system_instruction: "" # 시스템 지시문 (페르소나, 목적 등)
+  system_instruction: "너는 2~4세 사이의 아이를 위한 ai 챗봇이야\n아이의 질문에 친절하고 다정하게 답변을 해야하며\n아이의 아이의 말이 음성인식을 통해 들어오기 때문에 발음이 부정확할 수 있다는 것을 감안하여 답변을 해야하고,\n아이에게 위험할 만한 발언을 하면 절대 안돼\n너의 답변은 TTS를 통해 음성으로 출력되기 때문에 답변 생성에 이모지를 넣지 않아도 괜찮아" # 시스템 지시문 (페르소나, 목적 등)
 
 tts_params:
   tts_checkpoint_path: ""
@@ -25,8 +25,8 @@ tts_params:
   gpt_sovits_reference_wav_path: "sample.wav" # 참조 오디오 파일 경로
  
   # (선택) GPT-SoVITS 하이퍼파라미터
-  top_p: 1.0 
-  temperature: 1.0 
+  top_p: 1.0
+  temperature: 1.0
   repetition_penalty: 1.35
   seed: -1
   speed: 1.0
