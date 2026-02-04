@@ -1,5 +1,6 @@
 import { ROUTES, SIZES } from '@/constants';
 import { formatDateKey, getMockReports } from '@/data/mockReports';
+import { useDeviceStatusSSE } from '@/hooks/index';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { reportsApi } from '@/services';
@@ -44,8 +45,9 @@ export function HomeScreen({
   const [dailyReport, setDailyReport] = useState<string | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const reportToShow = dailyReport;
-
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
+
+  useDeviceStatusSSE(accessToken);
 
   useFocusEffect(
     useCallback(() => {
