@@ -283,7 +283,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         tokenIssuedAt: newIssuedAt,
         isAuthenticated: true,
       });
-      resetToLogin();
       return true;
     } catch (error) {
       console.warn('Failed to refresh token:', error);
@@ -306,6 +305,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         passwordLength: null,
         isAuthenticated: false,
       });
+      resetToLogin();
       return false;
     }
   },
