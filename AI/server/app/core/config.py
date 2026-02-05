@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-from pydantic import AliasChoices, BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic_settings.sources import PydanticBaseSettingsSource
@@ -10,18 +10,6 @@ try:
     import yaml  # type: ignore
 except Exception:  # pragma: no cover
     yaml = None
-
-
-def _resolve_path_from_server_root(v: str) -> str:
-    if not v:
-        return v
-
-    p = Path(v)
-    if p.is_absolute():
-        return str(p)
-
-    server_root = Path(__file__).resolve().parents[2]
-    return str((server_root / p).resolve())
 
 
 class YamlConfigSettingsSource(PydanticBaseSettingsSource):
@@ -74,55 +62,10 @@ class YamlConfigSettingsSource(PydanticBaseSettingsSource):
         return self._read_yaml()
 
 
-class STTParams(BaseModel):
-    WHISPER_MODEL_PATH: str = ""
-    COMPUTE_TYPE: str = "float16"
-
-    @field_validator("WHISPER_MODEL_PATH")
-    @classmethod
-    def _resolve_paths_from_server_root(cls, v: str) -> str:
-        return _resolve_path_from_server_root(v)
-
-
 class LLMParams(BaseModel):
     LLM_MODEL_NAME: str = ""
     BASE_URL: str = ""
     SYSTEM_INSTRUCTION: str = ""
-
-
-class TTSParams(BaseModel):
-    TTS_CHECKPOINT_PATH: Optional[str] = None
-    TTS_ENGINE: Optional[str] = None
-    GPT_SOVITS_PRESET: Optional[str] = None
-    GPT_SOVITS_MODEL_ROOT: Optional[str] = None
-
-    GPT_SOVITS_TEXT_LANG: Optional[str] = None
-    GPT_SOVITS_PROMPT_LANG: Optional[str] = None
-    GPT_SOVITS_PROMPT_TEXT: Optional[str] = None
-    GPT_SOVITS_REFERENCE_WAV_PATH: Optional[str] = None
-
-    TOP_P: Optional[float] = None
-    TEMPERATURE: Optional[float] = None
-    REPETITION_PENALTY: Optional[float] = None
-    SEED: Optional[int] = None
-    SPEED: Optional[float] = None
-    FORMAT: Optional[str] = None
-
-    @field_validator("GPT_SOVITS_REFERENCE_WAV_PATH")
-    @classmethod
-    def _resolve_reference_wav_path(cls, v: Optional[str]) -> Optional[str]:
-        if not v:
-            return v
-        return _resolve_path_from_server_root(v)
-
-    @field_validator("TTS_CHECKPOINT_PATH", "GPT_SOVITS_MODEL_ROOT")
-    @classmethod
-    def _resolve_paths_from_server_root(
-        cls, v: Optional[str]
-    ) -> Optional[str]:
-        if not v:
-            return v
-        return _resolve_path_from_server_root(v)
 
 
 class Settings(BaseSettings):
@@ -163,16 +106,6 @@ class Settings(BaseSettings):
         ),
     )
 
-    stt_param: STTParams = Field(
-        default_factory=STTParams,
-        validation_alias=AliasChoices(
-            "STT_PARAMS",
-            "stt_params",
-            "STT_PARAM",
-            "stt_param",
-        ),
-    )
-
     llm_param: LLMParams = Field(
         default_factory=LLMParams,
         validation_alias=AliasChoices(
@@ -183,27 +116,9 @@ class Settings(BaseSettings):
         ),
     )
 
-    tts_param: Optional[TTSParams] = Field(
-        default=None,
-        validation_alias=AliasChoices(
-            "TTS_PARAMS",
-            "tts_params",
-            "TTS_PARAM",
-            "tts_param",
-        ),
-    )
-
-    @property
-    def stt(self) -> STTParams:
-        return self.stt_param
-
     @property
     def llm(self) -> LLMParams:
         return self.llm_param
-
-    @property
-    def tts(self) -> TTSParams:
-        return self.tts_param if self.tts_param is not None else TTSParams()
 
     DEVICE: str = Field(
         default="cuda",
