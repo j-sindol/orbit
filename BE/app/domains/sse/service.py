@@ -9,7 +9,7 @@ from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # 모델 경로 달라질 예정 > 실제 AI 분석 결과 저장되는 모델로 변경 필요
-from app.domains.sse.model import AIImgResult
+from app.domains.telemetry.model import AiImgResult
 
 # 실제 데이터 들어오면 지울 코드 GGUGGU
 from app.domains.sse.schema import MockImageCreateRequest
@@ -99,14 +99,14 @@ async def create_mock_image_result(
     *,
     device_id: int,
     payload: MockImageCreateRequest,
-) -> AIImgResult:
+) -> AiImgResult:
     started_at = payload.started_at or datetime.now(timezone.utc).isoformat()
     ai_response = {
         "short_result_text": payload.short_result_text,
         "started_at": started_at,
         "mock": True,
     }
-    row = AIImgResult(
+    row = AiImgResult(
         device_id=device_id,
         source_event_log_id=payload.source_event_log_id,
         input_payload=payload.input_payload or {"mock": True},
@@ -121,7 +121,7 @@ async def create_mock_image_result(
 async def notify_timeline_image(
     *,
     device_id: int,
-    result: AIImgResult,
+    result: AiImgResult,
 ) -> bool:
     ai_response = result.ai_response or {}
 
