@@ -170,6 +170,9 @@ poetry.toml
 # ruff
 .ruff_cache/
 
+# runtime cache
+.cache/
+
 # LSP config files
 pyrightconfig.json
 

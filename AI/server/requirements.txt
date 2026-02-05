@@ -4,6 +4,7 @@ pydantic<=2.10.6
 pydantic-settings
 python-multipart
 PyYAML
+chromadb
 numpy<2.0
 scipy
 numba

@@ -1,7 +1,8 @@
 import json
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List, Optional
 
 _lock = threading.Lock()
 
@@ -17,7 +18,7 @@ def _history_path() -> Path:
     return server_root / "history" / "chat_history.json"
 
 
-def load_recent(limit: int = 5) -> List[Dict[str, str]]:
+def load_recent(limit: int = 5) -> List[Dict[str, Any]]:
     """
     (임시) 대회 히스토리 로드
 
@@ -40,19 +41,83 @@ def load_recent(limit: int = 5) -> List[Dict[str, str]]:
     if not isinstance(data, list):
         return []
 
-    items: List[Dict[str, str]] = []
+    items: List[Dict[str, Any]] = []
     for item in data:
         if not isinstance(item, dict):
             continue
         user = item.get("user")
         ai = item.get("ai")
         if isinstance(user, str) and isinstance(ai, str):
-            items.append({"user": user, "ai": ai})
+            payload: Dict[str, Any] = {"user": user, "ai": ai}
+            timestamp = item.get("timestamp")
+            if isinstance(timestamp, str):
+                payload["timestamp"] = timestamp
+            user_id = item.get("user_id")
+            if isinstance(user_id, str) and user_id:
+                payload["user_id"] = user_id
+            items.append(payload)
 
     return items[-limit:]
 
 
-def append_exchange(user_text: str, ai_text: str) -> None:
+def load_recent_by_user(
+    *, user_id: str, limit: int = 5
+) -> List[Dict[str, Any]]:
+    if not user_id:
+        return load_recent(limit=limit)
+
+    items = load_recent(limit=10_000)
+    filtered: List[Dict[str, Any]] = []
+    for item in items:
+        item_user_id = item.get("user_id")
+        normalized = item_user_id if isinstance(item_user_id, str) else "local"
+        if normalized == user_id:
+            filtered.append(item)
+    return filtered[-limit:]
+
+
+def load_all(*, user_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    path = _history_path()
+    if not path.exists():
+        return []
+
+    with _lock:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            return []
+
+    if not isinstance(data, list):
+        return []
+
+    items: List[Dict[str, Any]] = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        u = item.get("user")
+        a = item.get("ai")
+        if not (isinstance(u, str) and isinstance(a, str)):
+            continue
+
+        payload: Dict[str, Any] = {"user": u, "ai": a}
+        ts = item.get("timestamp")
+        if isinstance(ts, str) and ts:
+            payload["timestamp"] = ts
+
+        uid = item.get("user_id")
+        normalized_uid = uid if isinstance(uid, str) and uid else "local"
+        payload["user_id"] = normalized_uid
+
+        items.append(payload)
+
+    if user_id:
+        return [x for x in items if x.get("user_id") == user_id]
+    return items
+
+
+def append_exchange(
+    user_text: str, ai_text: str, *, user_id: str = "local"
+) -> None:
     """
     (임시) 대화 기록 저장
 
@@ -73,8 +138,10 @@ def append_exchange(user_text: str, ai_text: str) -> None:
         f"[CHAT_HISTORY] append user={user_text[:20]!r} ai={normalized_ai_text[:20]!r} len={len(normalized_ai_text)}"
     )
 
+    timestamp = datetime.now(timezone.utc).isoformat()
+
     with _lock:
-        existing: List[Dict[str, str]] = []
+        existing: List[Dict[str, Any]] = []
         if path.exists():
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
@@ -83,7 +150,14 @@ def append_exchange(user_text: str, ai_text: str) -> None:
             except (OSError, UnicodeDecodeError, json.JSONDecodeError):
                 existing = []
 
-        existing.append({"user": user_text, "ai": normalized_ai_text})
+        existing.append(
+            {
+                "user": user_text,
+                "ai": normalized_ai_text,
+                "timestamp": timestamp,
+                "user_id": user_id or "local",
+            }
+        )
 
         tmp = path.with_suffix(path.suffix + ".tmp")
         tmp.write_text(
