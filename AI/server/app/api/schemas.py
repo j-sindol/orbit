@@ -109,5 +109,7 @@ class ImageDescribeJobResponse(BaseModel):
     received_at: str
     started_at: Optional[str] = None
     responded_at: Optional[str] = None
+    short_result_text: Optional[str] = None
+    full_result_text: Optional[str] = None
     result_text: Optional[str] = None
     error: Optional[str] = None

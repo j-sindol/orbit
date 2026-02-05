@@ -35,6 +35,8 @@ async def start_image_describe(
         received_at=updated.received_at,
         started_at=updated.started_at,
         responded_at=updated.responded_at,
+        short_result_text=getattr(updated, "short_result_text", None),
+        full_result_text=getattr(updated, "full_result_text", None),
         result_text=updated.result_text,
         error=updated.error,
     )
@@ -54,6 +56,8 @@ async def get_image_describe(job_id: str) -> ImageDescribeJobResponse:
         received_at=job.received_at,
         started_at=job.started_at,
         responded_at=job.responded_at,
+        short_result_text=getattr(job, "short_result_text", None),
+        full_result_text=getattr(job, "full_result_text", None),
         result_text=job.result_text,
         error=job.error,
     )
