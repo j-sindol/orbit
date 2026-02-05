@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 
 from app.core.config import settings
+from app.services.chat_history_repo import ChatHistoryRepository
 from app.services.llm_handler import llm_service
 from app.services.stt_handler import STTHandler
 from app.services.tts_handler import tts_service
@@ -47,5 +48,7 @@ def initialize_services(app: FastAPI) -> None:
     )
 
     app.state.llm_service = llm_service
+
+    app.state.chat_history_repo = ChatHistoryRepository()
 
     print("✅ All Models Loaded Successfully!")

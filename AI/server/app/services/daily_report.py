@@ -1,15 +1,8 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from app.services.llm_handler import LLMHandler
-
-
-def _history_path() -> Path:
-    server_root = Path(__file__).resolve().parents[2]
-    return server_root / "history" / "chat_history.json"
 
 
 def _clean_text(text: str) -> str:
@@ -19,28 +12,118 @@ def _clean_text(text: str) -> str:
     return cleaned
 
 
-def load_chat_history() -> List[Dict[str, str]]:
-    path = _history_path()
-    if not path.exists():
-        return []
-
+def _parse_dt(value: Any):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        from datetime import datetime
+
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def _extract_chat_history_from_log_data(log_data: Any) -> List[Dict[str, Any]]:
+    if not isinstance(log_data, dict):
+        return []
+    chat_history = log_data.get("chat_history")
+    if not isinstance(chat_history, list):
         return []
 
-    if not isinstance(raw, list):
-        return []
-
-    items: List[Dict[str, str]] = []
-    for item in raw:
+    items: List[Dict[str, Any]] = []
+    for item in chat_history:
         if not isinstance(item, dict):
             continue
         user = item.get("user")
         ai = item.get("ai")
-        if isinstance(user, str) and isinstance(ai, str):
-            items.append({"user": _clean_text(user), "ai": _clean_text(ai)})
+        if not (isinstance(user, str) and isinstance(ai, str)):
+            continue
+        payload: Dict[str, Any] = {
+            "user": _clean_text(user),
+            "ai": _clean_text(ai),
+        }
+        dt = _parse_dt(item.get("date"))
+        if dt is not None:
+            payload["dt"] = dt
+        items.append(payload)
     return items
+
+
+def _extract_image_captions_from_log_data(
+    log_data: Any,
+) -> List[Dict[str, Any]]:
+    if not isinstance(log_data, dict):
+        return []
+    image_caption = log_data.get("image_caption")
+    if not isinstance(image_caption, list):
+        return []
+
+    items: List[Dict[str, Any]] = []
+    for item in image_caption:
+        if not isinstance(item, dict):
+            continue
+        full_text = item.get("full_text")
+        if not isinstance(full_text, str) or not full_text.strip():
+            continue
+        payload: Dict[str, Any] = {"full_text": full_text.strip()}
+        dt = _parse_dt(item.get("date"))
+        if dt is not None:
+            payload["dt"] = dt
+        items.append(payload)
+    return items
+
+
+def _build_timeline_text(
+    *,
+    chat_items: List[Dict[str, Any]],
+    caption_items: List[Dict[str, Any]],
+    max_items: int = 80,
+    max_chars: int = 6000,
+) -> str:
+    timeline: List[Dict[str, Any]] = []
+    for item in chat_items:
+        timeline.append({"kind": "chat", **item})
+    for item in caption_items:
+        timeline.append({"kind": "image_caption", **item})
+
+    def _sort_key(x: Dict[str, Any]):
+        dt = x.get("dt")
+        return (0, dt) if dt is not None else (1, None)
+
+    timeline.sort(key=_sort_key)
+    selected = timeline[-max_items:]
+
+    lines: List[str] = []
+    for item in selected:
+        kind = item.get("kind")
+        dt = item.get("dt")
+        dt_str = dt.isoformat() if dt is not None else ""
+
+        if kind == "chat":
+            user = item.get("user", "")
+            ai = item.get("ai", "")
+            if dt_str:
+                lines.append(f"[{dt_str}] 아이: {user}")
+            else:
+                lines.append(f"아이: {user}")
+            if dt_str:
+                lines.append(f"[{dt_str}] AI: {ai}")
+            else:
+                lines.append(f"AI: {ai}")
+        elif kind == "image_caption":
+            full_text = item.get("full_text", "")
+            if dt_str:
+                lines.append(f"[{dt_str}] 이미지: {full_text}")
+            else:
+                lines.append(f"이미지: {full_text}")
+
+    text = "\n".join(lines).strip()
+    if len(text) <= max_chars:
+        return text
+    return text[-max_chars:]
 
 
 def _build_conversation_text(
@@ -103,16 +186,28 @@ async def generate_daily_report_text(
     llm_service: LLMHandler,
     log_data: Optional[Any] = None,
 ) -> str:
-    del log_data
-    history = load_chat_history()
-    conversation_text = _build_conversation_text(history)
-    if not conversation_text:
-        return "대화 기록이 없어 일일 리포트를 생성할 수 없습니다."
+    chat_items = (
+        _extract_chat_history_from_log_data(log_data)
+        if log_data is not None
+        else []
+    )
+    caption_items = (
+        _extract_image_captions_from_log_data(log_data)
+        if log_data is not None
+        else []
+    )
+
+    timeline_text = _build_timeline_text(
+        chat_items=chat_items,
+        caption_items=caption_items,
+    )
+    if not timeline_text:
+        return "기록이 없어 일일 리포트를 생성할 수 없습니다."
 
     prompt = _build_daily_report_prompt(
         user_id=user_id,
         date=date,
-        conversation_text=conversation_text,
+        conversation_text=timeline_text,
     )
 
     report_text = await llm_service.generate_response(prompt)
