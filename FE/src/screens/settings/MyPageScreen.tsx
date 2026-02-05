@@ -1,29 +1,27 @@
-import { Button, Text } from '@/components/common';
+import { Text } from '@/components/common';
+import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { COLORS, SIZES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { usersApi } from '@/services';
 import type { UserMeResponse } from '@/services/api/users';
 import { useAuthStore } from '@/store';
 import {
-  bgBackground,
   createResponsiveStyles,
   flex1,
   fontSize,
   mb,
-  textSecondary
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import React, { useEffect, useState } from 'react';
 import {
-  Platform,
   ScrollView,
-  StatusBar,
   TextInput,
   TouchableOpacity,
-  View
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,6 +34,7 @@ function formatBirth(birth: string | null | undefined): string {
 }
 
 export function MyPageScreen() {
+  const { theme } = useTheme();
   const accessToken = useAuthStore((s) => s.accessToken);
   const refreshTokens = useAuthStore((s) => s.refreshTokens);
   const [profile, setProfile] = useState<UserMeResponse | null>(null);
@@ -69,8 +68,6 @@ export function MyPageScreen() {
     return () => { cancelled = true; };
   }, [accessToken, refreshTokens]);
   const insets = useSafeAreaInsets();
-  const topInset =
-    insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
   const [isPasswordEditMode, setIsPasswordEditMode] = useState(false);
   const [currentPw, setCurrentPw] = useState('');
@@ -97,45 +94,22 @@ export function MyPageScreen() {
   }, [profile?.nickname]);
   const styles = createResponsiveStyles(
     {
-      container: [flex1, bgBackground],
+      container: [flex1, { backgroundColor: theme.background }],
       scrollContent: [
-        { flexGrow: 1, paddingBottom: scale(100) },
-      ],
-      headerContainer: [
         {
-          paddingTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(16),
-          paddingBottom: scale(16),
-          marginBottom: scale(16),
+          flexGrow: 1,
+          paddingTop: verticalScale(SIZES.spacing.md),
+          paddingBottom: scale(100),
+          paddingHorizontal: scale(SIZES.spacing.lg),
         },
       ],
-      header: [
-        {
-          flexDirection: 'row' as const,
-          alignItems: 'center' as const,
-          justifyContent: 'center' as const,
-          paddingHorizontal: scale(16),
-        },
-        mb(scale(SIZES.spacing.md)),
-      ],
-      backButton: [
-        {
-          position: 'absolute' as const,
-          left: scale(8),
-          width: scale(24),
-          height: scale(24),
-          justifyContent: 'center' as const,
-          alignItems: 'center' as const,
-        },
-      ],
-      title: [
-        fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.primary, fontWeight: 'bold' as const, textAlign: 'center' as const },
-      ],
+      headerWrapper: [{ marginHorizontal: -scale(SIZES.spacing.lg) }],
+      headerSpacer: [{ marginBottom: scale(16) }],
       form: [{ paddingHorizontal: scale(16) }],
       fieldGroup: [{ marginBottom: scale(16) }],
       label: [
         fontSize(fontScale(SIZES.fontSize.normal)),
-        { color: COLORS.primary },
+        { color: theme.text },
         mb(scale(SIZES.spacing.xs)),
       ],
       fieldRow: [
@@ -143,19 +117,19 @@ export function MyPageScreen() {
           flexDirection: 'row' as const,
           alignItems: 'center' as const,
           borderBottomWidth: 1,
-          borderBottomColor: COLORS.primary,
+          borderBottomColor: theme.cardBorder,
           paddingVertical: scale(6),
         },
       ],
       fieldValue: [
         flex1,
         fontSize(fontScale(SIZES.fontSize.normal)),
-        { color: COLORS.text },
+        { color: theme.text },
       ],
       eyeIcon: [{ padding: scale(4) }],
       smallButton: [
         {
-          backgroundColor: COLORS.primary,
+          backgroundColor: theme.primary,
           paddingVertical: scale(8),
           paddingHorizontal: scale(16),
           borderRadius: scale(SIZES.borderRadius.md),
@@ -163,23 +137,22 @@ export function MyPageScreen() {
       ],
       smallButtonText: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.background },
+        { color: theme.buttonTextOnPrimary ?? theme.text, fontWeight: '600' as const },
       ],
       input: [
         flex1,
         fontSize(fontScale(SIZES.fontSize.normal)),
-        { color: COLORS.text, paddingRight: scale(8) },
+        { color: theme.text, paddingRight: scale(8) },
       ],
       hint: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        textSecondary,
-        { marginTop: scale(4) },
+        { color: theme.textSecondary, marginTop: scale(4) },
       ],
       hintOk: [{ color: COLORS.success }],
       hintError: [{ color: COLORS.error }],
       cancelButton: [
         {
-          backgroundColor: COLORS.secondary + '30',
+          backgroundColor: theme.textMuted + '30',
           paddingVertical: scale(6),
           paddingHorizontal: scale(12),
           borderRadius: scale(SIZES.borderRadius.md),
@@ -187,28 +160,40 @@ export function MyPageScreen() {
       ],
       cancelButtonText: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.text },
+        { color: theme.text },
       ],
       passwordActionWrap: [
         { marginTop: scale(8), flexDirection: 'row' as const, alignItems: 'center' as const, gap: scale(SIZES.spacing.sm) },
       ],
       passwordActionButton: [
         {
-          backgroundColor: COLORS.primary,
+          backgroundColor: theme.primary,
           paddingVertical: scale(6),
           paddingHorizontal: scale(12),
           borderRadius: scale(SIZES.borderRadius.md),
         },
       ],
-      passwordBlock: [
-        { marginBottom: scale(16) },
-      ],
+      passwordBlock: [{ marginBottom: scale(16) }],
       saveNotice: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.secondary, textAlign: 'center' as const },
+        { color: theme.textSecondary, textAlign: 'center' as const },
         { marginBottom: scale(SIZES.spacing.sm), marginTop: verticalScale(SIZES.spacing.lg) },
       ],
-      bottomButton: [{ marginTop: verticalScale(SIZES.spacing.sm) }],
+      saveAllButton: [
+        {
+          backgroundColor: theme.primary,
+          borderRadius: scale(SIZES.borderRadius.lg),
+          height: scale(SIZES.buttonHeight),
+          justifyContent: 'center' as const,
+          alignItems: 'center' as const,
+          marginTop: verticalScale(SIZES.spacing.sm),
+        },
+      ],
+      saveAllButtonDisabled: [{ opacity: 0.6 }],
+      saveAllButtonText: [
+        fontSize(fontScale(SIZES.fontSize.large)),
+        { color: theme.buttonTextOnPrimary ?? theme.text, fontWeight: '600' as const },
+      ],
     },
     { scale, verticalScale, fontScale }
   );
@@ -334,7 +319,6 @@ export function MyPageScreen() {
       style={[
         styles.container,
         {
-          paddingTop: topInset,
           paddingLeft: insets.left,
           paddingRight: insets.right,
           paddingBottom: insets.bottom,
@@ -345,19 +329,12 @@ export function MyPageScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerContainer}>
-          <View style={styles.header}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="chevron-back" size={24} color={COLORS.primary} />
-            </TouchableOpacity>
-            <Text style={styles.title} fontWeight="bold">
-              마이 페이지
-            </Text>
-          </View>
+        <View style={[styles.headerWrapper, styles.headerSpacer]}>
+          <ScreenHeader
+            title="마이 페이지"
+            onBack={() => navigation.goBack()}
+            insetByParent
+          />
         </View>
 
         <View style={styles.form}>
@@ -368,7 +345,7 @@ export function MyPageScreen() {
           )}
           {!loading && loadError ? (
             <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: COLORS.error }]} fontWeight="regular">{loadError}</Text>
+              <Text style={[styles.label, styles.hintError]} fontWeight="regular">{loadError}</Text>
             </View>
           ) : null}
           {!loading && !loadError && profile != null ? (
@@ -403,14 +380,14 @@ export function MyPageScreen() {
                     <TextInput
                       style={styles.input}
                       placeholder="현재 비밀번호"
-                      placeholderTextColor={COLORS.secondary}
+                      placeholderTextColor={theme.textMuted}
                       value={currentPw}
                       onChangeText={setCurrentPw}
                       secureTextEntry={!showCurrentPw}
                       autoCapitalize="none"
                     />
                     <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowCurrentPw(!showCurrentPw)} activeOpacity={0.7}>
-                      <Ionicons name={showCurrentPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={COLORS.secondary} />
+                      <Ionicons name={showCurrentPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.textMuted} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -420,14 +397,14 @@ export function MyPageScreen() {
                     <TextInput
                       style={styles.input}
                       placeholder="새 비밀번호"
-                      placeholderTextColor={COLORS.secondary}
+                      placeholderTextColor={theme.textMuted}
                       value={newPw}
                       onChangeText={onNewPwChange}
                       secureTextEntry={!showNewPw}
                       autoCapitalize="none"
                     />
                     <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowNewPw(!showNewPw)} activeOpacity={0.7}>
-                      <Ionicons name={showNewPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={COLORS.secondary} />
+                      <Ionicons name={showNewPw ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.textMuted} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -437,14 +414,14 @@ export function MyPageScreen() {
                     <TextInput
                       style={styles.input}
                       placeholder="새 비밀번호 확인"
-                      placeholderTextColor={COLORS.secondary}
+                      placeholderTextColor={theme.textMuted}
                       value={newPwConfirm}
                       onChangeText={onNewPwConfirmChange}
                       secureTextEntry={!showNewPwConfirm}
                       autoCapitalize="none"
                     />
                     <TouchableOpacity style={styles.eyeIcon} onPress={() => setShowNewPwConfirm(!showNewPwConfirm)} activeOpacity={0.7}>
-                      <Ionicons name={showNewPwConfirm ? 'eye-off-outline' : 'eye-outline'} size={20} color={COLORS.secondary} />
+                      <Ionicons name={showNewPwConfirm ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.textMuted} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -492,7 +469,7 @@ export function MyPageScreen() {
                     value={nicknameEditValue}
                     onChangeText={(text) => { setNicknameEditValue(text); setNicknameError(''); }}
                     placeholder="닉네임"
-                    placeholderTextColor={COLORS.secondary}
+                    placeholderTextColor={theme.textMuted}
                     autoCapitalize="none"
                   />
                   <TouchableOpacity style={styles.smallButton} onPress={saveNickname} activeOpacity={0.7}>
@@ -520,14 +497,16 @@ export function MyPageScreen() {
           {saveAllError ? (
             <Text style={[styles.hint, styles.hintError, { marginBottom: scale(8) }]}>{saveAllError}</Text>
           ) : null}
-          <View style={styles.bottomButton}>
-            <Button
-              title={saveAllSaving ? '저장 중...' : '내 정보 저장'}
-              onPress={saveAllInfo}
-              variant="primary"
-              disabled={saveAllSaving}
-            />
-          </View>
+          <TouchableOpacity
+            style={[styles.saveAllButton, saveAllSaving && styles.saveAllButtonDisabled]}
+            onPress={saveAllInfo}
+            disabled={saveAllSaving}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.saveAllButtonText}>
+              {saveAllSaving ? '저장 중...' : '내 정보 저장'}
+            </Text>
+          </TouchableOpacity>
             </>
           ) : null}
         </View>

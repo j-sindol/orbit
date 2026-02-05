@@ -1,5 +1,6 @@
 // src/screens/auth/LoginScreen.tsx
 import { Text } from '@/components/common';
+import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { useAuthStore } from '@/store';
@@ -11,23 +12,20 @@ import type { StackNavigationProp } from '@react-navigation/stack';
 import React, { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    TextInput,
-    TouchableOpacity,
-    View,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type LoginScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Login'>;
 
-const PRIMARY_BLUE = '#1A499C';
 const PLACEHOLDER_GRAY = '#999999';
-const UNDERLINE_BLUE = '#1A499C';
-const ERROR_RED = '#FF0000';
 
 export function LoginScreen() {
   const navigation = useNavigation<LoginScreenNavigationProp>();
@@ -66,17 +64,12 @@ export function LoginScreen() {
     }
   };
 
-  const onTempLogin = () => {
-    console.log('[개발용] 메인화면으로 이동');
-    navigation.navigate('MainTabs', undefined);
-  }
-
   const styles = useMemo(
     () =>
       StyleSheet.create({
         container: {
           flex: 1,
-          backgroundColor: '#FFFFFF',
+          backgroundColor: COLORS.background,
         },
         keyboardView: {
           flex: 1,
@@ -97,7 +90,7 @@ export function LoginScreen() {
         },
         title: {
           fontSize: fontScale(20),
-          color: PRIMARY_BLUE,
+          color: '#000000',
           textAlign: 'center',
         },
         inputGroup: {
@@ -105,12 +98,12 @@ export function LoginScreen() {
         },
         label: {
           fontSize: fontScale(14),
-          color: PRIMARY_BLUE,
+          color: '#000000',
           marginBottom: scale(8),
         },
         input: {
           fontSize: fontScale(16),
-          color: '#000000',
+          color: COLORS.text,
           paddingVertical: scale(8),
           paddingHorizontal: 0,
         },
@@ -128,15 +121,15 @@ export function LoginScreen() {
         },
         underline: {
           height: 1,
-          backgroundColor: UNDERLINE_BLUE,
+          backgroundColor: '#000000',
           marginTop: 4,
         },
         underlineError: {
-          backgroundColor: ERROR_RED,
+          backgroundColor: COLORS.error,
         },
         errorText: {
           fontSize: fontScale(12),
-          color: ERROR_RED,
+          color: COLORS.error,
           marginTop: scale(4),
         },
         apiErrorContainer: {
@@ -144,9 +137,9 @@ export function LoginScreen() {
           marginTop: scale(8),
         },
         loginButton: {
-          backgroundColor: PRIMARY_BLUE,
-          borderRadius: scale(8),
-          height: scale(50),
+          backgroundColor: COLORS.moreAccent,
+          borderRadius: scale(SIZES.borderRadius.lg),
+          height: scale(SIZES.buttonHeight),
           justifyContent: 'center',
           alignItems: 'center',
           marginTop: scale(24),
@@ -155,20 +148,9 @@ export function LoginScreen() {
           opacity: 0.6,
         },
         loginButtonText: {
-          color: '#FFFFFF',
-          fontSize: fontScale(16),
-        },
-        tempButton: {
-          backgroundColor: '#FFA500',
-          borderRadius: scale(8),
-          height: scale(50),
-          justifyContent: 'center',
-          alignItems: 'center',
-          marginTop: scale(16),
-        },
-        tempButtonText: {
-          color: '#FFFFFF',
-          fontSize: fontScale(16),
+          color: '#000000',
+          fontSize: fontScale(SIZES.fontSize.large),
+          fontWeight: '600',
         },
         footer: {
           flexDirection: 'row',
@@ -178,12 +160,13 @@ export function LoginScreen() {
           marginBottom: scale(40),
         },
         footerText: {
-          fontSize: fontScale(14),
+          fontSize: fontScale(SIZES.fontSize.normal),
           color: '#000000',
         },
         linkText: {
-          fontSize: fontScale(14),
-          color: PRIMARY_BLUE,
+          fontSize: fontScale(SIZES.fontSize.normal),
+          color: '#000000',
+          textDecorationLine: 'underline',
         },
         form: {
           paddingHorizontal: scale(16),
@@ -279,18 +262,11 @@ export function LoginScreen() {
               style={[styles.loginButton, isSubmitting && styles.loginButtonDisabled]}
               onPress={handleSubmit(onSubmit)}
               disabled={isSubmitting}
+              activeOpacity={0.7}
             >
-              <Text style={styles.loginButtonText} fontWeight="medium">로그인</Text>
+              <Text style={styles.loginButtonText}>로그인</Text>
             </TouchableOpacity>
 
-            {/* 개발용: 메인 화면으로 바로 이동 버튼 */}
-            {__DEV__ && (
-              <TouchableOpacity style={styles.tempButton} onPress={onTempLogin}>
-                <Text style={styles.tempButtonText} fontWeight="medium">[개발용] 메인 화면으로 이동</Text>
-              </TouchableOpacity>
-            )}
-
-            {/* Footer */}
             <View style={styles.footer}>
               <Text style={styles.footerText} fontWeight="regular">아직 계정이 없으신가요? </Text>
               <TouchableOpacity onPress={() => navigation.navigate('Register')}>

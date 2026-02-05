@@ -108,12 +108,13 @@ export function RegistrationButtons({
         backgroundColor: '#4CAF50',
       },
 
-      // 버튼 텍스트
+      // 버튼 텍스트 (테마별: primary 배경일 때 buttonTextOnPrimary, 완료 시 흰색)
       buttonText: [
         fontSize(fontScale(SIZES.fontSize.large)),
         { marginLeft: scale(8) },
       ],
       buttonTextWhite: { color: '#FFFFFF' },
+      buttonTextOnPrimary: { color: theme.buttonTextOnPrimary ?? '#FFFFFF' },
       buttonTextPrimary: { color: theme.primary },
       buttonTextDisabled: { color: theme.textSecondary },
     },
@@ -134,14 +135,20 @@ export function RegistrationButtons({
             activeOpacity={0.8}
           >
             <Text>🚀</Text>
-            <Text style={[styles.buttonText, styles.buttonTextWhite]} fontWeight="semibold">
+            <Text
+              style={[
+                styles.buttonText,
+                deviceRegistered ? styles.buttonTextWhite : styles.buttonTextOnPrimary,
+              ]}
+              fontWeight="semibold"
+            >
               {deviceRegistered ? '기기 등록 완료' : '기기 등록'}
             </Text>
             {!deviceRegistered && (
               <Ionicons
                 name="arrow-forward"
                 size={scale(20)}
-                color="#FFFFFF"
+                color={theme.buttonTextOnPrimary ?? '#FFFFFF'}
                 style={{ marginLeft: scale(8) }}
               />
             )}

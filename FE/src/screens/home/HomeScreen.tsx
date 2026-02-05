@@ -42,7 +42,7 @@ export function HomeScreen({
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
-  const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState, syncDeviceRegisteredFromServer } = useRegistrationStore();
+  const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState, syncDeviceRegisteredFromServer, syncChildProfileFromServer } = useRegistrationStore();
   const [dailyReport, setDailyReport] = useState<string | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const reportToShow = dailyReport;
@@ -61,9 +61,11 @@ export function HomeScreen({
         if (!refreshed) return;
         const token = useAuthStore.getState().accessToken;
         if (token) {
-          syncDeviceRegisteredFromServer(token);
+          await syncDeviceRegisteredFromServer(token);
+          await syncChildProfileFromServer(token);
         }
-        if (cancelled || !token || !deviceRegistered || !childProfileRegistered) return;
+        const { deviceRegistered: devReg, childProfileRegistered: childReg } = useRegistrationStore.getState();
+        if (cancelled || !token || !devReg || !childReg) return;
         try {
           const res = await reportsApi.getReport(token, formatDateKey(new Date()));
           if (!cancelled) setDailyReport(res.report_text);
@@ -75,7 +77,7 @@ export function HomeScreen({
       return () => {
         cancelled = true;
       };
-    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, refreshTokens, deviceRegistered, childProfileRegistered])
+    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, syncChildProfileFromServer, refreshTokens])
   );
 
   const styles = createResponsiveStyles(

@@ -1,5 +1,5 @@
 import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
-import { resetToLogin } from '@/navigation';
+import { resetToLogin } from '@/navigation/rootNavigation';
 import { authApi, childrenApi, usersApi } from '@/services';
 import { useRegistrationStore } from '@/store/registrationStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
