@@ -1,5 +1,6 @@
 import asyncio
 import mimetypes
+import re
 import urllib.request
 from typing import Iterator, List, Literal, Optional, Tuple
 
@@ -82,6 +83,34 @@ class LLMHandler:
             ],
         )
 
+    def strip_emojis(self, text: str) -> str:
+        if not isinstance(text, str) or not text:
+            return ""
+
+        # Remove common emoji unicode ranges + joiners/modifiers.
+        # Note: python stdlib `re` does not support \p{Extended_Pictographic}.
+        emoji_re = re.compile(
+            "["
+            "\U0001f1e6-\U0001f1ff"  # flags
+            "\U0001f300-\U0001f5ff"  # symbols & pictographs
+            "\U0001f600-\U0001f64f"  # emoticons
+            "\U0001f680-\U0001f6ff"  # transport & map
+            "\U0001f700-\U0001f77f"  # alchemical
+            "\U0001f780-\U0001f7ff"  # geometric extended
+            "\U0001f800-\U0001f8ff"  # arrows supplemental
+            "\U0001f900-\U0001f9ff"  # supplemental symbols and pictographs
+            "\U0001fa00-\U0001fa6f"  # chess etc.
+            "\U0001fa70-\U0001faff"  # symbols and pictographs extended-A
+            "\U00002600-\U000026ff"  # misc symbols
+            "\U00002700-\U000027bf"  # dingbats
+            "]+",
+            flags=re.UNICODE,
+        )
+        cleaned = emoji_re.sub("", text)
+        cleaned = re.sub("[\u200d\ufe0f]", "", cleaned)  # ZWJ, VS16
+        cleaned = re.sub("[\U0001f3fb-\U0001f3ff]", "", cleaned)  # skin tone
+        return cleaned
+
     async def generate_response(
         self,
         text: str,
@@ -91,7 +120,7 @@ class LLMHandler:
         ] = None,
     ) -> str:
         if self.model is None or not self.model_name:
-            return "테스트: 코코의 대답 (LLM 결과)"
+            return self.strip_emojis("테스트: 코코의 대답 (LLM 결과)")
 
         resolved_system_instruction = self._resolve_system_instruction(
             system_instruction
@@ -105,7 +134,7 @@ class LLMHandler:
             ),
             contents=contents,
         )
-        return response.text
+        return self.strip_emojis(response.text)
 
     async def generate_response_with_image_uri(
         self,
@@ -115,7 +144,7 @@ class LLMHandler:
         system_instruction: Optional[str] = None,
     ) -> str:
         if self.model is None or not self.model_name:
-            return "테스트: 이미지 설명 결과 (LLM 결과)"
+            return self.strip_emojis("테스트: 이미지 설명 결과 (LLM 결과)")
 
         resolved_system_instruction = self._resolve_system_instruction(
             system_instruction
@@ -162,7 +191,7 @@ class LLMHandler:
             ),
             contents=contents,
         )
-        return response.text
+        return self.strip_emojis(response.text)
 
     async def embed_text(
         self,
@@ -194,7 +223,7 @@ class LLMHandler:
         ] = None,
     ) -> Iterator[str]:
         if self.model is None or not self.model_name:
-            yield "테스트: 코코의 대답 (LLM 결과)"
+            yield self.strip_emojis("테스트: 코코의 대답 (LLM 결과)")
             return
 
         resolved_system_instruction = self._resolve_system_instruction(
@@ -280,7 +309,7 @@ class LLMHandler:
                     end = i + 1
                     sentence = buffer[start:end].strip()
                     if sentence:
-                        yield sentence
+                        yield self.strip_emojis(sentence)
                     start = end
                 i += 1
 
@@ -288,7 +317,7 @@ class LLMHandler:
 
         tail = buffer.strip()
         if tail:
-            yield tail
+            yield self.strip_emojis(tail)
 
 
 llm_service = LLMHandler()
