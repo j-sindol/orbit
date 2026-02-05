@@ -3,31 +3,8 @@ project_name: "" # 프로젝트 이름
 device: "cuda" # cpu, cuda, mps
 cuda_visible_devices: "0" # GPU 인덱스
 
-stt_params:
-  whisper_model_path: "" # 모델 경로
-  compute_type: "float16" # 계산 타입
-
 llm_params:
   llm_model_name: gemini-2.5-flash-lite # 모델 이름
   base_url: https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com # api 호출용 url
   system_instruction: "" # 시스템 지시문 (페르소나, 목적 등)
 
-tts_params:
-  tts_checkpoint_path: ""
-  tts_engine: gpt_sovits  # 엔진
-  gpt_sovits_preset: v2Pro # 프리셋
-  gpt_sovits_model_root: resources/tts_module/pretrained_models # 모델 경로
- 
-  # (선택) GPT-SoVITS 기본 합성 파라미터
-  gpt_sovits_text_lang: all_ko # 텍스트 언어
-  gpt_sovits_prompt_lang: all_ko # 프롬프트 언어
-  gpt_sovits_prompt_text: "안녕하세요." # 프롬프트 텍스트
-  gpt_sovits_reference_wav_path: "sample.wav" # 참조 오디오 파일 경로
- 
-  # (선택) GPT-SoVITS 하이퍼파라미터
-  top_p: 1.0 
-  temperature: 1.0 
-  repetition_penalty: 1.35
-  seed: -1
-  speed: 1.0
-  format: wav
