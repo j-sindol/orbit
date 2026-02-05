@@ -5,8 +5,15 @@ import os
 
 import aiomqtt
 from app.core.db.session import SessionLocal
-from app.domains.telemetry.schema import MQTTMessageSchema
-from app.domains.telemetry.service import save_sensor_data
+from app.domains.telemetry.service import (
+    ingest_message_and_create_job,
+    process_inference_job,
+)
+from app.infra.mqtt.topics import (
+    MQTT_SUBSCRIBE_RULES,
+    build_control_topic,
+    parse_orbit_topic,
+)
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -14,55 +21,125 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
-# 환경 변수 로드
-MQTT_BROKER = os.getenv("MQTT_BROKER", "mosquitto")
+MQTT_HOST = os.getenv("MQTT_HOST", os.getenv("MQTT_BROKER", "mosquitto"))
 MQTT_PORT = int(os.getenv("MQTT_PORT", 1883))
-MQTT_TOPIC = os.getenv("MQTT_TOPIC", "sensor/data")
-
-# 계정 정보 로드
 MQTT_USERNAME = os.getenv("MQTT_USERNAME")
 MQTT_PASSWORD = os.getenv("MQTT_PASSWORD")
 
+PIPELINE_CONCURRENCY = int(os.getenv("PIPELINE_CONCURRENCY", 5))
+_pipeline_semaphore = asyncio.Semaphore(PIPELINE_CONCURRENCY)
+_background_tasks: set[asyncio.Task] = set()
 
-# 메시지 수신 함수
-async def run_mqtt_listener():
+
+async def _publish_control_message(
+    client: aiomqtt.Client,
+    topic: str,
+    payload: dict,
+) -> None:
+    try:
+        raw = json.dumps(payload, ensure_ascii=False)
+        await client.publish(topic, payload=raw.encode("utf-8"))
+        logger.info("[mqtt pub 성공] topic=%s", topic)
+    except Exception as e:
+        logger.error("[mqtt pub 실패] topic=%s error=%s", topic, e)
+
+
+async def _run_pipeline_and_publish(
+    client: aiomqtt.Client, job_id: int
+) -> None:
+    async with _pipeline_semaphore:
+        result = await process_inference_job(job_id)
+        if not result:
+            return
+        topic, payload = result
+        await _publish_control_message(client, topic, payload)
+
+
+async def run_mqtt_listener() -> None:
     while True:
         try:
-            logger.info(f"[MQTT Broker 연결 시도]: {MQTT_BROKER}:{MQTT_PORT}")
+            logger.info("[MQTT 연결 시도] %s:%s", MQTT_HOST, MQTT_PORT)
 
-            # 비동기 Context Manager 사용
             async with aiomqtt.Client(
-                hostname=MQTT_BROKER,
+                hostname=MQTT_HOST,
                 port=MQTT_PORT,
                 username=MQTT_USERNAME,
                 password=MQTT_PASSWORD,
             ) as client:
+                for rule in MQTT_SUBSCRIBE_RULES:
+                    await client.subscribe((rule["topic"], rule["qos"]))
+                    logger.info(
+                        "[MQTT sub] topic=%s qos=%s",
+                        rule["topic"],
+                        rule["qos"],
+                    )
 
-                logger.info("[MQTT Broker 연결 성공 - 구독 시작]")
-                await client.subscribe(MQTT_TOPIC)
-
-                # 메시지가 오면 바로 실행 (Non-blocking)
                 async for message in client.messages:
                     try:
-                        payload = message.payload.decode()
-                        json_data = json.loads(payload)
+                        topic = str(message.topic)
+                        parsed = parse_orbit_topic(topic)
+                        if not parsed:
+                            logger.warning(
+                                "[MQTT 경고] topic 미지원 | topic=%s", topic
+                            )
+                            continue
 
-                        validated_data = MQTTMessageSchema(**json_data)
+                        payload_str = message.payload.decode("utf-8")
+                        payload_json = json.loads(payload_str)
 
-                        # DB 저장
+                        payload_device_id = payload_json.get("device_id")
+                        if (
+                            payload_device_id
+                            and payload_device_id != parsed.device_id
+                        ):
+                            logger.error(
+                                "[MQTT 경고] 기기ID 불일치 | topic=%s payload=%s",
+                                parsed.device_id,
+                                payload_device_id,
+                            )
+                            continue
+
+                        response_topic = build_control_topic(parsed.device_id)
+
                         async with SessionLocal() as db:
-                            await save_sensor_data(db, validated_data)
+                            job_id = await ingest_message_and_create_job(
+                                db,
+                                topic_device_id=parsed.device_id,
+                                source_topic=topic,
+                                raw_payload=payload_json,
+                                response_topic=response_topic,
+                            )
+
+                        # status/heartbeat path may not create a job.
+                        if not job_id:
+                            continue
+
+                        task = asyncio.create_task(
+                            _run_pipeline_and_publish(client, job_id)
+                        )
+                        _background_tasks.add(task)
+                        task.add_done_callback(_background_tasks.discard)
 
                     except json.JSONDecodeError:
                         logger.error(
-                            f"[MQTT JSON 형식 오류]: {message.payload}"
+                            "[MQTT_message_error] invalid JSON payload"
                         )
                     except Exception as e:
-                        logger.error(f"[MQTT 메시지 처리 오류]: {e}")
+                        logger.error("[MQTT_message_error] %s", e)
+
+        except asyncio.CancelledError:
+            logger.info("[MQTT_listener_stop] cancellation received")
+            for task in list(_background_tasks):
+                task.cancel()
+            if _background_tasks:
+                await asyncio.gather(
+                    *_background_tasks, return_exceptions=True
+                )
+            raise
 
         except aiomqtt.MqttError as e:
-            logger.error(f"[MQTT 연결 끊김] (5초 후 재시도): {e}")
+            logger.error("[MQTT_disconnected] retry in 5s: %s", e)
             await asyncio.sleep(5)
         except Exception as e:
-            logger.error(f"[MQTT 에러 발생]: {e}")
+            logger.error("[MQTT_error] retry in 5s: %s", e)
             await asyncio.sleep(5)
