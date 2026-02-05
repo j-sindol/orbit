@@ -1,19 +1,17 @@
-// SSE로 받는 기기 상태
 export interface SSEDeviceStatusPayload {
-    isOnline: boolean;
-    isOperating: boolean;
+  isOnline: boolean;
+  isOperating: boolean;
 }
 
-// SSE로 받는 타임라인
-export interface SSETimelinePayload {
-    hour: string;
-    text: string;
+export interface SSETimelineImagePayload {
+  id: number;
+  created_at: string;
+  short_result_text: string;
 }
 
-// SSE 이벤트 이름
 export interface SSEEventMap {
-    device_status: SSEDeviceStatusPayload;
-    timeline: SSETimelinePayload;
+  device_status: SSEDeviceStatusPayload;
+  TIMELINE_IMAGE: SSETimelineImagePayload;
 }
 
 export type SSEEventType = keyof SSEEventMap;
