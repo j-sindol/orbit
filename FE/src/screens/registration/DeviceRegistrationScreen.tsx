@@ -1,6 +1,8 @@
-import { Button, Text } from '@/components/common';
+import { Text } from '@/components/common';
+import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { COLORS, SIZES } from '@/constants';
 import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
+import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { childrenApi, devicesApi, usersApi } from '@/services';
@@ -8,24 +10,17 @@ import { useAuthStore } from '@/store';
 import type { ChildProfile, DeviceStatus } from '@/store/registrationStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import {
-  bgBackground,
   createResponsiveStyles,
   flex1,
   fontSize,
   mb,
-  textPrimary,
-  textSecondary
 } from '@/utils/styles';
-import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, TextInput, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-const PRIMARY_BLUE = COLORS.primary;
-const PLACEHOLDER_GRAY = COLORS.secondary;
 
 type DeviceRegistrationNavigationProp =
   StackNavigationProp<RootStackParamList, 'DeviceRegistration'>;
@@ -33,7 +28,7 @@ type DeviceRegistrationNavigationProp =
 export function DeviceRegistrationScreen() {
   const navigation = useNavigation<DeviceRegistrationNavigationProp>();
   const insets = useSafeAreaInsets();
-  const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
+  const { theme } = useTheme();
   const { scale, verticalScale, fontScale } = useResponsive();
   const [serialNumber, setSerialNumber] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -42,78 +37,57 @@ export function DeviceRegistrationScreen() {
 
   const styles = createResponsiveStyles(
     {
-      container: [flex1, bgBackground],
+      container: [flex1, { backgroundColor: theme.background }],
       scrollContent: [
         {
           flexGrow: 1,
+          paddingTop: verticalScale(SIZES.spacing.md),
+          paddingBottom: scale(100),
+          paddingHorizontal: scale(SIZES.spacing.lg),
         },
       ],
-      headerContainer: [
-        {
-          paddingTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(16),
-          paddingBottom: scale(16),
-          marginBottom: scale(32),
-        },
-      ],
-      header: [
-        {
-          flexDirection: 'row' as const,
-          alignItems: 'center' as const,
-          justifyContent: 'center' as const,
-          paddingHorizontal: scale(16),
-        },
-        mb(scale(SIZES.spacing.md)),
-      ],
-      form: [
-        {
-          paddingHorizontal: scale(16),
-        },
-      ],
-      backButton: {
-        position: 'absolute' as const,
-        left: scale(8),
-        width: scale(24),
-        height: scale(24),
-        justifyContent: 'center' as const,
-        alignItems: 'center' as const,
-      },
-      title: [
-        {
-          fontSize: fontScale(20),
-          color: PRIMARY_BLUE,
-          textAlign: 'center' as const,
-        },
-      ],
+      headerWrapper: [{ marginHorizontal: -scale(SIZES.spacing.lg) }],
+      headerSpacer: [{ marginBottom: scale(16) }],
+      form: [{ paddingHorizontal: scale(4) }],
       label: [
         fontSize(fontScale(SIZES.fontSize.large)),
-        textPrimary,
+        { color: theme.text },
         mb(scale(SIZES.spacing.xs)),
       ],
       description: [
         fontSize(fontScale(SIZES.fontSize.normal)),
-        textSecondary,
+        { color: theme.textSecondary },
         mb(scale(SIZES.spacing.lg)),
       ],
       inputContainer: [
         {
-          borderBottomWidth: 2,
-          borderBottomColor: PRIMARY_BLUE,
-          paddingBottom: scale(6),
+          borderBottomWidth: 1,
+          borderBottomColor: theme.cardBorder,
+          paddingBottom: scale(8),
         },
       ],
       input: [
         fontSize(fontScale(SIZES.fontSize.normal)),
-        textPrimary,
-        { paddingVertical: scale(10) },
+        { color: theme.text, paddingVertical: scale(10) },
       ],
       errorText: [
         fontSize(fontScale(SIZES.fontSize.small)),
         { color: COLORS.error, marginTop: scale(8) },
       ],
-      buttonContainer: [
+      submitButton: [
         {
-          marginTop: verticalScale(SIZES.spacing.md),
+          backgroundColor: theme.primary,
+          borderRadius: scale(SIZES.borderRadius.lg),
+          height: scale(SIZES.buttonHeight),
+          justifyContent: 'center' as const,
+          alignItems: 'center' as const,
+          marginTop: scale(24),
         },
+      ],
+      submitButtonDisabled: [{ opacity: 0.6 }],
+      submitButtonText: [
+        fontSize(fontScale(SIZES.fontSize.large)),
+        { color: theme.buttonTextOnPrimary ?? theme.text, fontWeight: '600' as const },
       ],
     },
     { scale, verticalScale, fontScale }
@@ -257,7 +231,16 @@ export function DeviceRegistrationScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: topInset, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }]}>
+    <View
+      style={[
+        styles.container,
+        {
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          paddingBottom: insets.bottom,
+        },
+      ]}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={flex1}
@@ -266,54 +249,48 @@ export function DeviceRegistrationScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* 헤더 */}
-          <View style={styles.headerContainer}>
-            <View style={styles.header}>
-              <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-                <Ionicons name="chevron-back" size={24} color="#000" />
-              </TouchableOpacity>
-              <Text style={styles.title} fontWeight="bold">기기 등록</Text>
-            </View>
+          <View style={[styles.headerWrapper, styles.headerSpacer]}>
+            <ScreenHeader
+              title="기기 등록"
+              onBack={() => navigation.goBack()}
+              insetByParent
+            />
           </View>
 
           <View style={styles.form}>
-            {/* 시리얼 넘버 입력 */}
-            <View>
-              <Text style={styles.label} fontWeight="bold">시리얼 넘버</Text>
-              <Text style={styles.description} fontWeight="regular">
-                보유하신 기기의 시리얼 넘버를 입력해주세요.
-              </Text>
-              <View style={styles.inputContainer}>
-                <TextInput
-                  style={styles.input}
-                  placeholder="시리얼 넘버를 입력해주세요"
-                  placeholderTextColor={PLACEHOLDER_GRAY}
-                  value={serialNumber}
-                  onChangeText={(value) => {
-                    setSerialNumber(value);
-                    if (errorMessage) setErrorMessage('');
-                  }}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-              </View>
-            </View>
-
-            {/* 등록 버튼 */}
-            <View style={styles.buttonContainer}>
-              <Button
-                title="기기 등록"
-                onPress={handleRegister}
-                variant="primary"                
-                disabled={isSubmitting}
-                style={isSubmitting ? { backgroundColor: COLORS.secondary } : undefined}
+            <Text style={styles.label}>시리얼 넘버</Text>
+            <Text style={styles.description}>
+              보유하신 기기의 시리얼 넘버를 입력해주세요.
+            </Text>
+            <View style={styles.inputContainer}>
+              <TextInput
+                style={styles.input}
+                placeholder="시리얼 넘버를 입력해주세요"
+                placeholderTextColor={theme.textMuted}
+                value={serialNumber}
+                onChangeText={(value) => {
+                  setSerialNumber(value);
+                  if (errorMessage) setErrorMessage('');
+                }}
+                autoCapitalize="none"
+                autoCorrect={false}
               />
             </View>
-              {!!errorMessage && (
-                <Text style={styles.errorText} fontWeight="regular">
-                  {errorMessage}
-                </Text>
-              )}
+
+            {!!errorMessage && (
+              <Text style={styles.errorText}>{errorMessage}</Text>
+            )}
+
+            <TouchableOpacity
+              style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]}
+              onPress={handleRegister}
+              disabled={isSubmitting}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.submitButtonText}>
+                {isSubmitting ? '등록 중...' : '기기 등록'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

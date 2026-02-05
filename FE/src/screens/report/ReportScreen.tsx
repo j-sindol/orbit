@@ -1,5 +1,6 @@
 import { Text } from '@/components/common';
-import { COLORS, FONTS, SIZES } from '@/constants';
+import { ScreenHeader } from '@/components/common/ScreenHeader';
+import { COLORS, FONTS, ROUTES, SIZES } from '@/constants';
 import { useTheme } from '@/context/ThemeContext';
 import { DEFAULT_TIMELINE_EVENTS, formatDateKey } from '@/data/mockReports';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -36,13 +37,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Animated,
+  Dimensions,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -63,18 +63,21 @@ function getCalendarDays(month: Date): (Date | null)[] {
 
 export function ReportScreen() {
   const insets = useSafeAreaInsets();
-  const topInset =
-    insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
   const { deviceRegistered, childProfileRegistered } = useRegistrationStore();
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
   const navigation = useNavigation();
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const rocketAnim = useRef(new Animated.Value(0)).current;
   const star1 = useRef(new Animated.Value(0.3)).current;
   const star2 = useRef(new Animated.Value(0.3)).current;
   const star3 = useRef(new Animated.Value(0.3)).current;
+  const star4 = useRef(new Animated.Value(0.3)).current;
+  const star5 = useRef(new Animated.Value(0.3)).current;
+  const cloudDrift1 = useRef(new Animated.Value(0)).current;
+  const cloudDrift2 = useRef(new Animated.Value(0)).current;
+  const cloudDrift3 = useRef(new Animated.Value(0)).current;
   const [calendarVisible, setCalendarVisible] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
   const [reportSlideIndex, setReportSlideIndex] = useState(0);
@@ -124,12 +127,12 @@ export function ReportScreen() {
       Animated.sequence([
         Animated.timing(rocketAnim, {
           toValue: 1,
-          duration: 2500,
+          duration: 4000,
           useNativeDriver: true,
         }),
         Animated.timing(rocketAnim, {
           toValue: 0,
-          duration: 2500,
+          duration: 4000,
           useNativeDriver: true,
         }),
       ])
@@ -139,18 +142,18 @@ export function ReportScreen() {
   }, [rocketAnim]);
 
   useEffect(() => {
-    const twinkle = (anim: Animated.Value, delay: number) =>
+    const twinkle = (anim: Animated.Value, delay: number, duration = 800) =>
       Animated.loop(
         Animated.sequence([
           Animated.delay(delay),
           Animated.timing(anim, {
             toValue: 1,
-            duration: 800,
+            duration,
             useNativeDriver: true,
           }),
           Animated.timing(anim, {
             toValue: 0.25,
-            duration: 800,
+            duration,
             useNativeDriver: true,
           }),
         ])
@@ -158,6 +161,47 @@ export function ReportScreen() {
     const loop1 = twinkle(star1, 0);
     const loop2 = twinkle(star2, 400);
     const loop3 = twinkle(star3, 800);
+    const loop4 = twinkle(star4, 200, 1400);
+    const loop5 = twinkle(star5, 500);
+    loop1.start();
+    loop2.start();
+    loop3.start();
+    loop4.start();
+    loop5.start();
+    return () => {
+      loop1.stop();
+      loop2.stop();
+      loop3.stop();
+      loop4.stop();
+      loop5.stop();
+    };
+  }, [star1, star2, star3, star4, star5]);
+
+  useEffect(() => {
+    if (isDark) {
+      cloudDrift1.setValue(0);
+      cloudDrift2.setValue(0);
+      cloudDrift3.setValue(0);
+      return undefined;
+    }
+    const loop1 = Animated.loop(
+      Animated.sequence([
+        Animated.timing(cloudDrift1, { toValue: 1, duration: 22000, useNativeDriver: true }),
+        Animated.timing(cloudDrift1, { toValue: 0, duration: 0, useNativeDriver: true }),
+      ])
+    );
+    const loop2 = Animated.loop(
+      Animated.sequence([
+        Animated.timing(cloudDrift2, { toValue: 1, duration: 38000, useNativeDriver: true }),
+        Animated.timing(cloudDrift2, { toValue: 0, duration: 0, useNativeDriver: true }),
+      ])
+    );
+    const loop3 = Animated.loop(
+      Animated.sequence([
+        Animated.timing(cloudDrift3, { toValue: 1, duration: 46000, useNativeDriver: true }),
+        Animated.timing(cloudDrift3, { toValue: 0, duration: 0, useNativeDriver: true }),
+      ])
+    );
     loop1.start();
     loop2.start();
     loop3.start();
@@ -166,7 +210,7 @@ export function ReportScreen() {
       loop2.stop();
       loop3.stop();
     };
-  }, [star1, star2, star3]);
+  }, [cloudDrift1, cloudDrift2, cloudDrift3, isDark]);
 
   const reportSections = useMemo(
     () => (reportText ? parseReportSections(reportText) : []),
@@ -188,51 +232,12 @@ export function ReportScreen() {
         px(scale(SIZES.spacing.lg)),
         { paddingTop: verticalScale(SIZES.spacing.md), paddingBottom: scale(100) },
       ],
-      headerSticky: [
-        {
-          flexDirection: 'row' as const,
-          alignItems: 'center' as const,
-          justifyContent: 'space-between' as const,
-          marginHorizontal: -scale(SIZES.spacing.lg),
-          paddingLeft: 0, paddingRight: scale(16) + scale(SIZES.spacing.lg),
-          paddingTop: topInset,
-          paddingBottom: scale(16),
-          backgroundColor: theme.background + 'E6',
-          borderBottomWidth: 1,
-          borderBottomColor: theme.cardBorder,
-        },
-      ],
-      headerTitleCenter: [
-        fontSize(fontScale(SIZES.fontSize.xlarge)),
-        { color: theme.text, fontWeight: 'bold' as const },
-      ],
-      headerIconButton: [
-        {
-          width: scale(40),
-          height: scale(40),
-          borderRadius: scale(20),
-          justifyContent: 'center' as const,
-          alignItems: 'center' as const,
-        },
-      ],
-      headerTitleWrap: [
-        {
-          position: 'absolute' as const,
-          left: 0,
-          right: 0,
-          top: topInset,
-          height: scale(40),
-          justifyContent: 'center' as const,
-          alignItems: 'center' as const,
-          pointerEvents: 'box-none' as const,
-        },
-      ],
       heroBlock: [
         {
           marginHorizontal: -scale(SIZES.spacing.lg),
           height: verticalScale(128),
           marginBottom: verticalScale(SIZES.spacing.xl),
-          backgroundColor: COLORS.primary,
+          backgroundColor: isDark ? '#1E293B' : 'rgba(228, 249, 255, 0.9)',
           overflow: 'hidden' as const,
           justifyContent: 'center' as const,
           alignItems: 'center' as const,
@@ -558,17 +563,17 @@ export function ReportScreen() {
         cardShadow,
       ],
       calendarDayInnerSelected: {
-        backgroundColor: COLORS.primary,
-        borderColor: COLORS.primary,
+        backgroundColor: theme.primary,
+        borderColor: theme.primary,
       },
       calendarDayInnerToday: {
         borderWidth: 2,
         borderColor: theme.primary,
       },
       calendarDayText: [fontSize(fontScale(SIZES.fontSize.small)), { color: theme.text }],
-      calendarDayTextSelected: { color: '#FFFFFF' },
+      calendarDayTextSelected: { color: '#0B1120' },
       calendarDayTextSunday: { color: COLORS.error },
-      calendarDayTextSaturday: { color: theme.accentBlue },
+      calendarDayTextSaturday: { color: theme.calendarSaturdayText },
     },
     { scale, verticalScale, fontScale }
   );
@@ -583,13 +588,47 @@ export function ReportScreen() {
   const isNextMonthDisabled =
     format(calendarMonth, 'yyyy-MM') >= format(new Date(), 'yyyy-MM');
 
+
   const rocketTranslateY = rocketAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -12],
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, -2, 0],
   });
+
   const rocketTranslateX = rocketAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, 2, 0],
+  });
+
+  const rocketRotate = rocketAnim.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: ['0deg', '6deg', '0deg', '-6deg', '0deg'],
+  });
+
+  const screenWidth = Dimensions.get('window').width;
+  const cloudFlowDistance = screenWidth + scale(250);
+  const cloudTranslate1 = cloudDrift1.interpolate({
     inputRange: [0, 1],
-    outputRange: [0, 8],
+    outputRange: [0, cloudFlowDistance],
+  });
+  const cloudTranslate1Trail = cloudDrift1.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-cloudFlowDistance, 0],
+  });
+  const cloudTranslate2 = cloudDrift2.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -cloudFlowDistance],
+  });
+  const cloudTranslate2Trail = cloudDrift2.interpolate({
+    inputRange: [0, 1],
+    outputRange: [cloudFlowDistance, 0],
+  });
+  const cloudTranslate3 = cloudDrift3.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, cloudFlowDistance],
+  });
+  const cloudTranslate3Trail = cloudDrift3.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-cloudFlowDistance, 0],
   });
 
   return (
@@ -604,80 +643,222 @@ export function ReportScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerSticky}>
-          <TouchableOpacity
-            style={styles.headerIconButton}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="chevron-back" size={scale(24)} color={theme.primary} />
-          </TouchableOpacity>
-          <View style={styles.headerTitleWrap}>
-            <Text style={styles.headerTitleCenter}>탐사 일지 모음집</Text>
-          </View>
-          <View style={styles.headerIconButton} />
+        <View style={{ marginHorizontal: -scale(SIZES.spacing.lg) }}>
+          <ScreenHeader
+            title="탐사 일지 모음집"
+            onBack={() => navigation.navigate(ROUTES.HOME as never)}
+            insetByParent
+          />
         </View>
 
         <View style={styles.heroBlock}>
-          <Animated.View
-            style={[
-              {
-                position: 'absolute',
-                top: verticalScale(16),
-                left: scale(40),
-                width: 4,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: '#fff',
-              },
-              { opacity: star1 },
-            ]}
-          />
-          <Animated.View
-            style={[
-              {
-                position: 'absolute',
-                top: verticalScale(40),
-                left: '25%',
-                width: 2,
-                height: 2,
-                borderRadius: 1,
-                backgroundColor: theme.primary,
-              },
-              { opacity: star2 },
-            ]}
-          />
-          <Animated.View
-            style={[
-              {
-                position: 'absolute',
-                top: verticalScale(80),
-                left: '50%',
-                marginLeft: -2,
-                width: 4,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: '#fff',
-              },
-              { opacity: star3 },
-            ]}
-          />
+          {isDark && (
+            <>
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    top: verticalScale(16),
+                    left: scale(40),
+                    width: 4,
+                    height: 4,
+                    borderRadius: 2,
+                    backgroundColor: '#fff',
+                  },
+                  { opacity: star1 },
+                ]}
+              />
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    top: verticalScale(38),
+                    right: scale(80),
+                    width: 2,
+                    height: 2,
+                    borderRadius: 1,
+                    backgroundColor: '#fff',
+                  },
+                  { opacity: star5 },
+                ]}
+              />
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    top: verticalScale(40),
+                    left: '25%',
+                    width: 2,
+                    height: 2,
+                    borderRadius: 1,
+                    backgroundColor: theme.primary,
+                  },
+                  { opacity: star2 },
+                ]}
+              />
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    top: verticalScale(72),
+                    left: '28%',
+                    width: 4,
+                    height: 4,
+                    borderRadius: 2,
+                    backgroundColor: '#fff',
+                  },
+                  { opacity: star3 },
+                ]}
+              />
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    top: verticalScale(56),
+                    right: scale(48),
+                    width: 4,
+                    height: 4,
+                    borderRadius: 2,
+                    backgroundColor: theme.primary,
+                  },
+                  { opacity: star4 },
+                ]}
+              />
+            </>
+          )}
+          {!isDark && (
+            <>
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    left: -scale(115),
+                    top: verticalScale(-48),
+                    width: scale(220),
+                    height: scale(110),
+                    zIndex: 0,
+                  },
+                  { transform: [{ translateX: cloudTranslate1 }] },
+                ]}
+              >
+                <Animated.Image
+                  source={require('../../assets/cloud.png')}
+                  style={{ width: '100%', height: '100%', resizeMode: 'contain', opacity: 0.72 }}
+                />
+              </Animated.View>
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    left: -scale(115),
+                    top: verticalScale(-48),
+                    width: scale(220),
+                    height: scale(110),
+                    zIndex: 0,
+                  },
+                  { transform: [{ translateX: cloudTranslate1Trail }] },
+                ]}
+              >
+                <Animated.Image
+                  source={require('../../assets/cloud.png')}
+                  style={{ width: '100%', height: '100%', resizeMode: 'contain', opacity: 0.72 }}
+                />
+              </Animated.View>
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    right: -scale(60),
+                    top: verticalScale(36),
+                    width: scale(120),
+                    height: scale(60),
+                    zIndex: 0,
+                  },
+                  { transform: [{ translateX: cloudTranslate2 }] },
+                ]}
+              >
+                <Animated.Image
+                  source={require('../../assets/cloud1.png')}
+                  style={{ width: '100%', height: '100%', resizeMode: 'contain', opacity: 0.68 }}
+                />
+              </Animated.View>
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    right: -scale(60),
+                    top: verticalScale(36),
+                    width: scale(120),
+                    height: scale(60),
+                    zIndex: 0,
+                  },
+                  { transform: [{ translateX: cloudTranslate2Trail }] },
+                ]}
+              >
+                <Animated.Image
+                  source={require('../../assets/cloud1.png')}
+                  style={{ width: '100%', height: '100%', resizeMode: 'contain', opacity: 0.68 }}
+                />
+              </Animated.View>
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    left: scale(-30),
+                    top: verticalScale(72),
+                    width: scale(210),
+                    height: scale(105),
+                    zIndex: 0,
+                  },
+                  { transform: [{ translateX: cloudTranslate3 }] },
+                ]}
+              >
+                <Animated.Image
+                  source={require('../../assets/cloud2.png')}
+                  style={{ width: '100%', height: '100%', resizeMode: 'contain', opacity: 0.7 }}
+                />
+              </Animated.View>
+              <Animated.View
+                style={[
+                  {
+                    position: 'absolute',
+                    left: scale(-30),
+                    top: verticalScale(72),
+                    width: scale(210),
+                    height: scale(105),
+                    zIndex: 0,
+                  },
+                  { transform: [{ translateX: cloudTranslate3Trail }] },
+                ]}
+              >
+                <Animated.Image
+                  source={require('../../assets/cloud2.png')}
+                  style={{ width: '100%', height: '100%', resizeMode: 'contain', opacity: 0.7 }}
+                />
+              </Animated.View>
+            </>
+          )}
           <Animated.View
             style={[
               styles.heroRocketWrap,
               {
+                zIndex: 10,
                 transform: [
-                  { rotate: '45deg' },
+                  { rotate: '30deg' },
+                  { rotate: rocketRotate },
                   { translateY: rocketTranslateY },
                   { translateX: rocketTranslateX },
                 ],
               },
             ]}
           >
-            <Ionicons
-              name="rocket"
-              size={scale(36)}
-              color={theme.primary}
+            <Animated.Image
+              source={isDark ? require('../../assets/rocket.png') : require('../../assets/rocket_light.png')}
+              style={{
+                width: scale(56), 
+                height: scale(56),
+                resizeMode: 'contain',
+              }}
             />
           </Animated.View>
         </View>
@@ -830,7 +1011,7 @@ export function ReportScreen() {
                 ))}
               </View>
               <View style={styles.reportCardDecorationIcon}>
-                <Ionicons name="document-text-outline" size={scale(28)} color={theme.textMuted} />
+                <Ionicons name="planet" size={scale(28)} color={theme.accentBlue} />
               </View>
               <View style={styles.reportEmptyInner}>
                 <Ionicons name="document-text-outline" size={scale(48)} color={theme.textMuted} style={styles.reportEmptyIcon} />
@@ -848,7 +1029,7 @@ export function ReportScreen() {
               ))}
             </View>
             <View style={styles.reportCardDecorationIcon}>
-              <Ionicons name="document-text-outline" size={scale(28)} color={theme.textMuted} />
+              <Ionicons name="planet" size={scale(28)} color={theme.textMuted} />
             </View>
             <View style={styles.reportEmptyInner}>
               <Ionicons name="document-text-outline" size={scale(48)} color={theme.textMuted} style={styles.reportEmptyIcon} />

@@ -1,16 +1,16 @@
-import { Button, Text } from '@/components/common';
+import { Text } from '@/components/common';
+import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { COLORS, ROUTES, SIZES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { authApi } from '@/services';
 import { useAuthStore } from '@/store';
 import {
-  bgBackground,
   createResponsiveStyles,
   flex1,
   fontSize,
   mb,
-  textSecondary,
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -20,15 +20,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StatusBar,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-const PLACEHOLDER_GRAY = COLORS.secondary;
-const UNDERLINE_BLUE = COLORS.primary;
 
 type PasswordReconfirmNavigationProp = StackNavigationProp<
   RootStackParamList,
@@ -37,11 +33,10 @@ type PasswordReconfirmNavigationProp = StackNavigationProp<
 
 export function PasswordReconfirmScreen() {
   const navigation = useNavigation<PasswordReconfirmNavigationProp>();
+  const { theme } = useTheme();
   const accessToken = useAuthStore((s) => s.accessToken);
   const refreshTokens = useAuthStore((s) => s.refreshTokens);
   const insets = useSafeAreaInsets();
-  const topInset =
-    insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
 
   const [password, setPassword] = useState('');
@@ -51,49 +46,26 @@ export function PasswordReconfirmScreen() {
 
   const styles = createResponsiveStyles(
     {
-      container: [flex1, bgBackground],
-      scrollContent: [{ flexGrow: 1 }],
-      headerContainer: [
+      container: [flex1, { backgroundColor: theme.background }],
+      scrollContent: [
         {
-          paddingTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(16),
-          paddingBottom: scale(16),
-          marginBottom: scale(16),
+          flexGrow: 1,
+          paddingTop: verticalScale(SIZES.spacing.md),
+          paddingHorizontal: scale(SIZES.spacing.lg),
         },
       ],
-      header: [
-        {
-          flexDirection: 'row' as const,
-          alignItems: 'center' as const,
-          justifyContent: 'center' as const,
-          paddingHorizontal: scale(16),
-        },
-        mb(scale(SIZES.spacing.xl)),
-      ],
-      backButton: [
-        {
-          position: 'absolute' as const,
-          left: scale(8),
-          width: scale(24),
-          height: scale(24),
-          justifyContent: 'center' as const,
-          alignItems: 'center' as const,
-        },
-      ],
-      title: [
-        fontSize(fontScale(SIZES.fontSize.large)),
-        { color: COLORS.primary, fontWeight: 'bold' as const, textAlign: 'center' as const },
-      ],
+      headerWrapper: [{ marginHorizontal: -scale(SIZES.spacing.lg) }],
+      headerSpacer: [{ marginBottom: scale(16) }],
       subtitle: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        textSecondary,
-        { textAlign: 'center' as const, paddingHorizontal: scale(24), marginTop: scale(6) },
+        { color: theme.textSecondary, textAlign: 'center' as const, paddingHorizontal: scale(24), marginTop: scale(6) },
         mb(scale(SIZES.spacing.xl)),
       ],
       form: [{ paddingHorizontal: scale(16) }],
       inputGroup: [{ marginBottom: scale(24) }],
       label: [
         fontSize(fontScale(SIZES.fontSize.normal)),
-        { color: COLORS.primary },
+        { color: theme.text },
         mb(scale(SIZES.spacing.xs)),
       ],
       passwordContainer: [
@@ -101,14 +73,14 @@ export function PasswordReconfirmScreen() {
           flexDirection: 'row' as const,
           alignItems: 'center' as const,
           borderBottomWidth: 1,
-          borderBottomColor: UNDERLINE_BLUE,
+          borderBottomColor: theme.text,
           paddingVertical: scale(6),
         },
       ],
       passwordInput: [
         flex1,
         fontSize(fontScale(SIZES.fontSize.normal)),
-        { color: COLORS.text, paddingRight: scale(8) },
+        { color: theme.text, paddingRight: scale(8) },
       ],
       eyeIcon: [{ padding: scale(4) }],
       underlineError: [{ borderBottomColor: COLORS.error }],
@@ -116,7 +88,21 @@ export function PasswordReconfirmScreen() {
         fontSize(fontScale(SIZES.fontSize.small)),
         { color: COLORS.error, marginTop: scale(8) },
       ],
-      buttonContainer: [{ marginTop: verticalScale(SIZES.spacing.sm) }],
+      submitButton: [
+        {
+          backgroundColor: theme.primary,
+          borderRadius: scale(SIZES.borderRadius.lg),
+          height: scale(SIZES.buttonHeight),
+          justifyContent: 'center' as const,
+          alignItems: 'center' as const,
+          marginTop: scale(24),
+        },
+      ],
+      submitButtonDisabled: [{ opacity: 0.6 }],
+      submitButtonText: [
+        fontSize(fontScale(SIZES.fontSize.large)),
+        { color: theme.buttonTextOnPrimary ?? theme.text, fontWeight: '600' as const },
+      ],
     },
     { scale, verticalScale, fontScale }
   );
@@ -165,7 +151,6 @@ export function PasswordReconfirmScreen() {
       style={[
         styles.container,
         {
-          paddingTop: topInset,
           paddingLeft: insets.left,
           paddingRight: insets.right,
           paddingBottom: insets.bottom,
@@ -181,23 +166,16 @@ export function PasswordReconfirmScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.headerContainer}>
-            <View style={styles.header}>
-              <TouchableOpacity
-                style={styles.backButton}
-                onPress={() => navigation.goBack()}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="chevron-back" size={24} color={COLORS.primary} />
-              </TouchableOpacity>
-              <Text style={styles.title} fontWeight="bold">
-                비밀번호 재확인
-              </Text>
-            </View>
-            <Text style={styles.subtitle} fontWeight="regular">
-              소중한 개인정보 보호를 위해 비밀번호를 다시 한 번 확인해요.
-            </Text>
+          <View style={[styles.headerWrapper, styles.headerSpacer]}>
+            <ScreenHeader
+              title="비밀번호 재확인"
+              onBack={() => navigation.goBack()}
+              insetByParent
+            />
           </View>
+          <Text style={styles.subtitle} fontWeight="regular">
+            소중한 개인정보 보호를 위해 비밀번호를 다시 한 번 확인해요.
+          </Text>
 
           <View style={styles.form}>
             <View style={styles.inputGroup}>
@@ -213,7 +191,7 @@ export function PasswordReconfirmScreen() {
                 <TextInput
                   style={styles.passwordInput}
                   placeholder="비밀번호를 입력해주세요"
-                  placeholderTextColor={PLACEHOLDER_GRAY}
+                  placeholderTextColor={theme.textMuted}
                   value={password}
                   onChangeText={(text) => {
                     setPassword(text);
@@ -231,7 +209,7 @@ export function PasswordReconfirmScreen() {
                   <Ionicons
                     name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                     size={20}
-                    color={PLACEHOLDER_GRAY}
+                    color={theme.textMuted}
                   />
                 </TouchableOpacity>
               </View>
@@ -242,14 +220,16 @@ export function PasswordReconfirmScreen() {
               ) : null}
             </View>
 
-            <View style={styles.buttonContainer}>
-              <Button
-                title={loading ? '확인 중...' : '입력 완료'}
-                onPress={handleSubmit}
-                variant="primary"
-                disabled={loading}
-              />
-            </View>
+            <TouchableOpacity
+              style={[styles.submitButton, loading && styles.submitButtonDisabled]}
+              onPress={handleSubmit}
+              disabled={loading}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.submitButtonText}>
+                {loading ? '확인 중...' : '입력 완료'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

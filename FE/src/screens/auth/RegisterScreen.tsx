@@ -1,4 +1,5 @@
 import { Text } from '@/components/common';
+import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { useAuthStore } from '@/store';
@@ -10,23 +11,20 @@ import type { StackNavigationProp } from '@react-navigation/stack';
 import React, { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    TextInput,
-    TouchableOpacity,
-    View
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type RegisterScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Register'>;
 
-const PRIMARY_BLUE = '#1A499C';
 const PLACEHOLDER_GRAY = '#999999';
-const UNDERLINE_BLUE = '#1A499C';
-const ERROR_RED = '#FF0000';
 
 export function RegisterScreen() {
   const navigation = useNavigation<RegisterScreenNavigationProp>();
@@ -101,7 +99,7 @@ export function RegisterScreen() {
       StyleSheet.create({
         container: {
           flex: 1,
-          backgroundColor: '#FFFFFF',
+          backgroundColor: COLORS.background,
         },
         keyboardView: {
           flex: 1,
@@ -130,7 +128,7 @@ export function RegisterScreen() {
         },
         title: {
           fontSize: fontScale(20),
-          color: PRIMARY_BLUE,
+          color: '#000000',
           textAlign: 'center',
         },
         form: {
@@ -141,12 +139,12 @@ export function RegisterScreen() {
         },
         label: {
           fontSize: fontScale(14),
-          color: PRIMARY_BLUE,
+          color: '#000000',
           marginBottom: scale(8),
         },
         input: {
           fontSize: fontScale(16),
-          color: '#000000',
+          color: COLORS.text,
           paddingVertical: scale(8),
           paddingHorizontal: 0,
         },
@@ -164,28 +162,48 @@ export function RegisterScreen() {
         },
         underline: {
           height: 1,
-          backgroundColor: UNDERLINE_BLUE,
+          backgroundColor: '#000000',
           marginTop: 4,
         },
         underlineError: {
-          backgroundColor: ERROR_RED,
+          backgroundColor: COLORS.error,
         },
         errorText: {
           fontSize: fontScale(12),
-          color: ERROR_RED,
+          color: COLORS.error,
           marginTop: scale(4),
         },
         registerButton: {
-          backgroundColor: PRIMARY_BLUE,
-          borderRadius: scale(8),
-          height: scale(50),
+          backgroundColor: COLORS.moreAccent,
+          borderRadius: scale(SIZES.borderRadius.lg),
+          height: scale(SIZES.buttonHeight),
           justifyContent: 'center',
           alignItems: 'center',
           marginTop: scale(24),
         },
+        registerButtonDisabled: {
+          opacity: 0.6,
+        },
         registerButtonText: {
-          color: '#FFFFFF',
-          fontSize: fontScale(16),
+          color: '#000000',
+          fontSize: fontScale(SIZES.fontSize.large),
+          fontWeight: '600',
+        },
+        footer: {
+          flexDirection: 'row',
+          justifyContent: 'center',
+          alignItems: 'center',
+          marginTop: scale(24),
+          marginBottom: scale(40),
+        },
+        footerText: {
+          fontSize: fontScale(SIZES.fontSize.normal),
+          color: '#000000',
+        },
+        linkText: {
+          fontSize: fontScale(SIZES.fontSize.normal),
+          color: '#000000',
+          textDecorationLine: 'underline',
         },
       }),
     [scale, verticalScale, fontScale]
@@ -207,8 +225,9 @@ export function RegisterScreen() {
               <TouchableOpacity
                 style={styles.backButton}
                 onPress={() => navigation.goBack()}
+                activeOpacity={0.7}
               >
-                <Ionicons name="chevron-back" size={24} color="#000" />
+                <Ionicons name="chevron-back" size={24} color="#000000" />
               </TouchableOpacity>
               <Text style={styles.title} fontWeight="bold">회원가입</Text>
             </View>
@@ -345,12 +364,20 @@ export function RegisterScreen() {
             </View>
 
             <TouchableOpacity
-              style={styles.registerButton}
+              style={[styles.registerButton, isSubmitting && styles.registerButtonDisabled]}
               onPress={handleSubmit(onSubmit)}
               disabled={isSubmitting}
+              activeOpacity={0.7}
             >
-              <Text style={styles.registerButtonText} fontWeight="medium">회원가입</Text>
+              <Text style={styles.registerButtonText}>회원가입</Text>
             </TouchableOpacity>
+
+            <View style={styles.footer}>
+              <Text style={styles.footerText} fontWeight="regular">이미 계정이 있으신가요? </Text>
+              <TouchableOpacity onPress={() => navigation.goBack()}>
+                <Text style={styles.linkText} fontWeight="medium">로그인</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -76,7 +76,7 @@ export function RegistrationProgress({
           {deviceRegistered ? (
             <Ionicons name="checkmark" size={scale(16)} color="#FFFFFF" />
           ) : (
-            <Text style={[styles.stepNumber, { color: '#FFFFFF' }]} fontWeight="bold">1</Text>
+            <Text style={[styles.stepNumber, { color: theme.buttonTextOnPrimary ?? '#FFFFFF' }]} fontWeight="bold">1</Text>
           )}
         </View>
 
@@ -110,7 +110,7 @@ export function RegistrationProgress({
               style={[
                 styles.stepNumber,
                 {
-                  color: deviceRegistered ? '#FFFFFF' : theme.textSecondary,
+                  color: deviceRegistered ? (theme.buttonTextOnPrimary ?? '#FFFFFF') : theme.textSecondary,
                 },
               ]}
               fontWeight="bold"

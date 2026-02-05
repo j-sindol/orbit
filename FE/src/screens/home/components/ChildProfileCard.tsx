@@ -49,12 +49,12 @@ export function ChildProfileCard({ profile }: ChildProfileCardProps) {
           elevation: 2,
         },
       ],
-      cardContent: [flexRow, { gap: scale(20) }],
+      cardContent: [flexRow, { gap: scale(32) }, { alignItems: 'center' as const }],
       profileImage: [
         {
-          width: 64,
-          height: 64,
-          borderRadius: 32,
+          width: scale(88), 
+          height: scale(88), 
+          borderRadius: scale(44),
           backgroundColor: theme.backgroundCard,
           borderWidth: 2,
           borderColor: theme.primary,

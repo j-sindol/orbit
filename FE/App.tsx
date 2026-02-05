@@ -1,4 +1,4 @@
-import { COLORS } from '@/constants';
+import { darkTheme } from '@/constants/themeColors';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AppNavigator } from '@/navigation';
 import { SplashScreen } from '@/screens';
@@ -61,7 +61,10 @@ ExpoSplashScreen.preventAutoHideAsync();
 
 export default function App() {
   const { width: windowWidth } = useWindowDimensions();
-  const { hydrate } = useAuthStore();
+  const hydrate = useAuthStore((s) => s.hydrate);
+  const hydrateRef = React.useRef(hydrate);
+  hydrateRef.current = hydrate;
+
   const [fontsLoaded, fontError] = useFonts({
     ...getPretendardFonts(),
     ...getHandwritingFonts(),
@@ -112,9 +115,8 @@ export default function App() {
             await new Promise(resolve => setTimeout(resolve, 100));
           }
 
-          await hydrate();
-          await useThemeStore.getState().hydrate();  // 추가
-          if (!cancelled) setIsReady(true);
+          await hydrateRef.current();
+          await useThemeStore.getState().hydrate();
           if (!cancelled) setIsReady(true);
         }
       } catch (e) {
@@ -126,15 +128,23 @@ export default function App() {
     prepare();
 
     // 에뮬/기기에서 폰트 로딩이 멈춰도 최대 6초 후에는 화면 표시
-    const timeout = setTimeout(() => {
-      if (!cancelled) setIsReady(true);
+    const timeout = setTimeout(async () => {
+      if (!cancelled) {
+        try {
+          await hydrateRef.current();
+          await useThemeStore.getState().hydrate();
+        } catch (_e) {
+          // 무시
+        }
+        setIsReady(true);
+      }
     }, 6000);
 
     return () => {
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [fontsLoaded, hydrate]);
+  }, [fontsLoaded]);
 
   const onLayoutRootView = useCallback(async () => {
     if (isReady) {
@@ -151,7 +161,7 @@ export default function App() {
   if (!canShowApp) {
     return (
       <View style={styles.container}>
-        <SplashScreen splashBackgroundColor={COLORS.splashBackground} />
+        <SplashScreen splashBackgroundColor={darkTheme.background} />
         <StatusBar hidden />
       </View>
     );
@@ -164,7 +174,11 @@ export default function App() {
     <SafeAreaProvider>
       <ThemeProvider>
         <View
-          style={[styles.container, isWeb && styles.containerWeb]}
+          style={[
+            styles.container,
+            styles.appContainer,
+            isWeb && styles.containerWeb,
+          ]}
           onLayout={onLayoutRootView}
         >
           <View style={[styles.inner, isWeb && appWidth != null && { width: appWidth }]}>
@@ -180,6 +194,9 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  appContainer: {
+    backgroundColor: darkTheme.background,
   },
   containerWeb: {
     alignItems: 'center',

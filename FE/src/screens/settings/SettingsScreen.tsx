@@ -1,26 +1,25 @@
 import { Text } from '@/components/common';
-import { COLORS, ROUTES, SIZES } from '@/constants';
+import { ScreenHeader } from '@/components/common/ScreenHeader';
+import { ROUTES, SIZES } from '@/constants';
+import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import { resetToLogin } from '@/navigation/rootNavigation';
 import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import {
-  bgBackground,
   createResponsiveStyles,
   flex1,
   fontSize,
-  px,
-  py,
+  px
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import { CommonActions, useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import {
   Modal,
-  Platform,
   Pressable,
   ScrollView,
-  StatusBar,
+  Switch,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -31,9 +30,8 @@ type ConfirmType = 'logout' | 'withdrawal' | null;
 export function SettingsScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const safeTop =
-    insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
+  const { theme, isDark, setTheme } = useTheme();
 
   const [confirmModal, setConfirmModal] = useState<ConfirmType>(null);
 
@@ -43,129 +41,156 @@ export function SettingsScreen() {
 
   const styles = createResponsiveStyles(
     {
-      container: [flex1, bgBackground],
+      container: [flex1, { backgroundColor: theme.background }],
       scrollContent: [
         px(scale(SIZES.spacing.lg)),
-        { paddingTop: verticalScale(SIZES.spacing.md), paddingBottom: scale(SIZES.spacing.lg) },
+        { paddingTop: verticalScale(SIZES.spacing.md), paddingBottom: scale(120) },
       ],
       scrollView: [flex1],
-      bottomSection: [
+      themeCard: [
         {
-          paddingHorizontal: scale(SIZES.spacing.lg),
-          paddingTop: scale(SIZES.spacing.md),
-          paddingBottom: insets.bottom || scale(SIZES.spacing.md),
-          backgroundColor: COLORS.background,
-          borderTopWidth: 1,
-          borderTopColor: COLORS.secondary + '10',
-        },
-      ],
-      headerContainer: [
-        {
-          paddingTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(16),
-          paddingBottom: scale(16),
+          flexDirection: 'row' as const,
+          alignItems: 'center' as const,
+          justifyContent: 'space-between' as const,
+          backgroundColor: theme.backgroundProfileCard ?? theme.backgroundCard,
+          padding: scale(20),
+          borderRadius: scale(24),
+          marginTop: scale(16),
           marginBottom: scale(32),
         },
       ],
-      header: [
-        {
-          flexDirection: 'row' as const,
-          alignItems: 'center' as const,
-          justifyContent: 'center' as const,
-          paddingHorizontal: scale(16),
-        },
+      themeLeft: [
+        { flexDirection: 'row' as const, alignItems: 'center' as const, gap: scale(12) },
       ],
-      backButton: [
+      themeIconWrap: [
         {
-          position: 'absolute' as const,
-          left: 0,
-          width: scale(24),
-          height: scale(24),
+          width: scale(40),
+          height: scale(40),
+          borderRadius: scale(20),
+          backgroundColor: theme.backgroundCard,
           justifyContent: 'center' as const,
           alignItems: 'center' as const,
         },
       ],
-      headerTitle: [
-        fontSize(fontScale(20)),
-        { color: COLORS.primary, fontWeight: 'bold' as const, textAlign: 'center' as const },
+      themeTitle: [
+        fontSize(fontScale(SIZES.fontSize.medium)),
+        { color: theme.text, fontWeight: '600' as const },
+      ],
+      themeSub: [
+        fontSize(fontScale(10)),
+        { color: theme.textMuted, marginTop: 2 },
       ],
       sectionTitle: [
-        fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.primary, fontWeight: 'bold' as const },
-        { marginBottom: scale(SIZES.spacing.sm), marginTop: scale(SIZES.spacing.lg) },
+        fontSize(fontScale(SIZES.fontSize.normal)),
+        {
+          color: theme.textMuted,
+          fontWeight: 'bold' as const,
+          marginBottom: scale(16),
+          paddingHorizontal: scale(4),
+          letterSpacing: 1,
+          textTransform: 'uppercase' as const,
+        },
       ],
-      sectionFirst: [{ marginTop: 0 }],
-      sectionTitleRobot: [{ marginTop: scale(SIZES.spacing.xl * 1.5) }],
-      row: [
+      profileCard: [
         {
           flexDirection: 'row' as const,
           alignItems: 'center' as const,
-          paddingVertical: scale(SIZES.spacing.md),
-          paddingHorizontal: scale(SIZES.spacing.sm),
-          borderBottomWidth: 1,
-          borderBottomColor: COLORS.secondary + '20',
+          justifyContent: 'space-between' as const,
+          backgroundColor: theme.backgroundCard,
+          padding: scale(20),
+          borderRadius: scale(16),
+          borderWidth: 1,
+          borderColor: theme.cardBorder,
+          marginBottom: scale(12),
         },
       ],
-      rowIcon: [{ marginRight: scale(SIZES.spacing.md) }],
-      rowText: [
-        fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.text, flex: 1 },
+      profileCardLeft: [
+        { flexDirection: 'row' as const, alignItems: 'center' as const, gap: scale(16) },
       ],
-      rowArrow: {},
-      robotInfo: [
+      profileCardText: [
+        fontSize(fontScale(SIZES.fontSize.medium)),
+        { color: theme.text, fontWeight: '500' as const },
+      ],
+      robotSectionTitle: [{ marginTop: scale(40) }],
+      robotCard: [
+        {
+          backgroundColor: theme.backgroundCard,
+          paddingHorizontal: scale(SIZES.spacing.lg),
+          paddingVertical: scale(SIZES.spacing.lg),
+          borderRadius: scale(24),
+          borderWidth: 1,
+          borderColor: theme.cardBorder,
+          marginTop: scale(4),
+        },
+      ],
+      robotRowWrap: [
+        {
+          width: '100%' as const,
+          alignItems: 'center' as const,
+        },
+      ],
+      robotRow: [
         {
           flexDirection: 'row' as const,
-          paddingVertical: scale(SIZES.spacing.md),
-          paddingHorizontal: scale(SIZES.spacing.sm),
-          paddingLeft: scale(SIZES.spacing.xl * 2.1),
-          borderBottomWidth: 1,
-          borderBottomColor: COLORS.secondary + '20',
-          justifyContent: 'center' as const,
-          gap: scale(SIZES.spacing.xl * 1.5),
+          alignItems: 'center' as const,
+          justifyContent: 'space-around' as const,
+          width: '100%' as const,
+          alignSelf: 'center' as const,
+          marginLeft: scale(SIZES.spacing.md),
         },
       ],
       robotColumn: [
         {
-          minWidth: scale(85),
-          alignItems: 'flex-start' as const,
+          flex: 1,
+          minWidth: 0,
+          alignItems: 'center' as const,
+          justifyContent: 'center' as const,
+          paddingHorizontal: 0,
         },
       ],
-      robotColumnInner: [
-        { gap: scale(SIZES.spacing.xs), alignItems: 'flex-start' as const },
-      ],
       robotLabel: [
-        fontSize(fontScale(SIZES.fontSize.xsmall)),
-        { color: COLORS.secondary },
+        fontSize(fontScale(10)),
+        { color: theme.text, fontWeight: 'bold' as const, marginBottom: scale(4), textAlign: 'center' as const },
       ],
       robotValue: [
-        fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.text },
+        fontSize(fontScale(SIZES.fontSize.xsmall)),
+        { color: theme.text, fontWeight: '600' as const, textAlign: 'center' as const },
+      ],
+      bottomSection: [
+        {
+          paddingHorizontal: scale(SIZES.spacing.lg),
+          paddingTop: scale(32),
+          paddingBottom: insets.bottom || scale(24),
+          alignItems: 'center' as const,
+        },
       ],
       actions: [
         {
           flexDirection: 'row' as const,
           justifyContent: 'center' as const,
           alignItems: 'center' as const,
-          gap: scale(SIZES.spacing.lg),
-          paddingVertical: scale(SIZES.spacing.sm),
+          gap: scale(24),
         },
+      ],
+      actionDivider: [
+        { width: 1, height: scale(16), backgroundColor: theme.cardBorder },
       ],
       logoutButton: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.primary, textAlign: 'center' as const },
-        py(scale(SIZES.spacing.sm)),
+        { color: theme.textMuted, textAlign: 'center' as const },
       ],
       withdrawalButton: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.error, textAlign: 'center' as const },
-        py(scale(SIZES.spacing.sm)),
+        { color: '#F87171', textAlign: 'center' as const },
       ],
-      debugSection: [
-        { marginTop: scale(SIZES.spacing.sm) },
+      versionText: [
+        fontSize(fontScale(11)),
+        { color: theme.textMuted, marginTop: scale(16) },
       ],
+      debugSection: [{ marginTop: scale(12) }],
       debugButton: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.secondary, textAlign: 'center' as const },
-        py(scale(SIZES.spacing.xs)),
+        { color: theme.textMuted, textAlign: 'center' as const },
       ],
       modalOverlay: [
         flex1,
@@ -173,7 +198,7 @@ export function SettingsScreen() {
       ],
       modalBox: [
         {
-          backgroundColor: COLORS.background,
+          backgroundColor: theme.backgroundCard,
           borderRadius: scale(SIZES.borderRadius.lg),
           padding: scale(SIZES.spacing.xl),
           marginHorizontal: scale(SIZES.spacing.xl),
@@ -182,7 +207,7 @@ export function SettingsScreen() {
       ],
       modalMessage: [
         fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.text, textAlign: 'center' as const },
+        { color: theme.text, textAlign: 'center' as const },
         { marginBottom: scale(SIZES.spacing.xl) },
       ],
       modalRow: [
@@ -201,15 +226,15 @@ export function SettingsScreen() {
           alignItems: 'center' as const,
         },
       ],
-      modalButtonCancel: [{ backgroundColor: COLORS.secondary + '25' }],
-      modalButtonConfirm: [{ backgroundColor: COLORS.primary }],
+      modalButtonCancel: [{ backgroundColor: theme.textMuted + '25' }],
+      modalButtonConfirm: [{ backgroundColor: theme.primary }],
       modalButtonTextCancel: [
         fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.text },
+        { color: theme.text },
       ],
       modalButtonTextConfirm: [
         fontSize(fontScale(SIZES.fontSize.medium)),
-        { color: COLORS.background },
+        { color: theme.background },
       ],
     },
     { scale, verticalScale, fontScale }
@@ -223,7 +248,6 @@ export function SettingsScreen() {
     if (confirmModal !== 'logout' && confirmModal !== 'withdrawal') return;
     const action = confirmModal;
     closeModal();
-
     try {
       if (action === 'logout') {
         await useAuthStore.getState().logout();
@@ -234,7 +258,7 @@ export function SettingsScreen() {
     } catch (e) {
       console.error(action === 'logout' ? '로그아웃 처리 실패' : '회원탈퇴 처리 실패', e);
     }
-    setTimeout(() => resetToLogin(),0);
+    setTimeout(() => resetToLogin(), 0);
   };
 
   const handleMyPage = () => {
@@ -273,7 +297,7 @@ export function SettingsScreen() {
     <View
       style={[
         styles.container,
-        { paddingTop: safeTop, paddingLeft: insets.left, paddingRight: insets.right },
+        { paddingLeft: insets.left, paddingRight: insets.right },
       ]}
     >
       <ScrollView
@@ -281,58 +305,75 @@ export function SettingsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.headerContainer}>
-          <View style={styles.header}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="chevron-back" size={24} color="#000" />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>프로필 및 설정</Text>
-          </View>
+        <View style={{ marginHorizontal: -scale(SIZES.spacing.lg) }}>
+          <ScreenHeader
+            title="프로필 및 설정"
+            onBack={() => navigation.goBack()}
+            insetByParent
+          />
         </View>
 
-        <Text style={[styles.sectionTitle, styles.sectionFirst]} fontWeight="bold">
-          프로필
-        </Text>
-        <TouchableOpacity style={styles.row} onPress={handleMyPage} activeOpacity={0.7}>
-          <View style={styles.rowIcon}>
-            <Ionicons name="person-outline" size={scale(22)} color={COLORS.primary} />
+        <View style={styles.themeCard}>
+          <View style={styles.themeLeft}>
+            <View style={styles.themeIconWrap}>
+              <Ionicons
+                name={isDark ? 'moon' : 'sunny'}
+                size={scale(22)}
+                color={theme.primary}
+              />
+            </View>
+            <View>
+              <Text style={styles.themeTitle}>테마 설정</Text>
+              <Text style={styles.themeSub}>지구 / 우주 모드 전환</Text>
+            </View>
           </View>
-          <Text style={styles.rowText}>마이 페이지</Text>
-          <Ionicons name="chevron-forward" size={scale(20)} color={COLORS.secondary} />
+          <Switch
+            value={isDark}
+            onValueChange={(v) => setTheme(v ? 'dark' : 'light')}
+            trackColor={{ false: theme.cardBorder, true: theme.primary }}
+            thumbColor="#fff"
+          />
+        </View>
+
+        <Text style={styles.sectionTitle}>프로필</Text>
+        <TouchableOpacity style={styles.profileCard} onPress={handleMyPage} activeOpacity={0.7}>
+          <View style={styles.profileCardLeft}>
+            <Ionicons name="person-outline" size={scale(24)} color={theme.text} />
+            <Text style={styles.profileCardText}>마이 페이지</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={scale(22)} color={theme.primary} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.row} onPress={handleChildProfile} activeOpacity={0.7}>
-          <View style={styles.rowIcon}>
-            <Ionicons name="person-circle-outline" size={scale(22)} color={COLORS.primary} />
+        <TouchableOpacity style={styles.profileCard} onPress={handleChildProfile} activeOpacity={0.7}>
+          <View style={styles.profileCardLeft}>
+            <Ionicons name="person-circle-outline" size={scale(24)} color={theme.text} />
+            <Text style={styles.profileCardText}>아이 프로필</Text>
           </View>
-          <Text style={styles.rowText}>아이 프로필</Text>
-          <Ionicons name="chevron-forward" size={scale(20)} color={COLORS.secondary} />
+          <Ionicons name="chevron-forward" size={scale(22)} color={theme.primary} />
         </TouchableOpacity>
 
-        <Text style={[styles.sectionTitle, styles.sectionTitleRobot]} fontWeight="bold">
-          로봇 정보
-        </Text>
-        <View style={styles.robotInfo}>
-          <View style={styles.robotColumn}>
-            <View style={styles.robotColumnInner}>
-              <Text style={styles.robotLabel}>시리얼 넘버</Text>
-              <Text style={styles.robotValue}>{deviceInfo?.serial_no ?? '-'}</Text>
+        <Text style={[styles.sectionTitle, styles.robotSectionTitle]}>로봇 정보</Text>
+        <View style={styles.robotCard}>
+          <View style={styles.robotRowWrap}>
+            <View style={styles.robotRow}>
+            <View style={styles.robotColumn}>
+              <Text style={styles.robotLabel} numberOfLines={1} ellipsizeMode="tail">시리얼 넘버</Text>
+              <Text style={styles.robotValue} numberOfLines={1} ellipsizeMode="tail">
+                {deviceInfo?.serial_no ?? '-'}
+              </Text>
+            </View>
+            <View style={[styles.robotColumn, { marginLeft: scale(SIZES.spacing.md) }]}>
+              <Text style={styles.robotLabel} numberOfLines={1} ellipsizeMode="tail">이름</Text>
+              <Text style={styles.robotValue} numberOfLines={1} ellipsizeMode="tail">
+                {deviceInfo?.model_name ?? '-'}
+              </Text>
+            </View>
+            <View style={styles.robotColumn}>
+              <Text style={styles.robotLabel} numberOfLines={1} ellipsizeMode="tail">버전</Text>
+              <Text style={styles.robotValue} numberOfLines={1} ellipsizeMode="tail">
+                {deviceInfo?.firmware_version ?? '-'}
+              </Text>
             </View>
           </View>
-          <View style={styles.robotColumn}>
-            <View style={styles.robotColumnInner}>
-              <Text style={styles.robotLabel}>이름</Text>
-              <Text style={styles.robotValue}>{deviceInfo?.model_name ?? '-'}</Text>
-            </View>
-          </View>
-          <View style={styles.robotColumn}>
-            <View style={styles.robotColumnInner}>
-              <Text style={styles.robotLabel}>버전</Text>
-              <Text style={styles.robotValue}>{deviceInfo?.firmware_version ?? '-'}</Text>
-            </View>
           </View>
         </View>
       </ScrollView>
@@ -344,12 +385,14 @@ export function SettingsScreen() {
               로그아웃
             </Text>
           </TouchableOpacity>
+          <View style={styles.actionDivider} />
           <TouchableOpacity onPress={handleWithdrawalPress} activeOpacity={0.7}>
             <Text style={styles.withdrawalButton} fontWeight="medium">
               회원탈퇴
             </Text>
           </TouchableOpacity>
         </View>
+        <Text style={styles.versionText}>OrbitCare System v1.0.2</Text>
         <View style={styles.debugSection}>
           <TouchableOpacity onPress={handleResetRegistration} activeOpacity={0.7}>
             <Text style={styles.debugButton}>등록 초기화 (시연용)</Text>

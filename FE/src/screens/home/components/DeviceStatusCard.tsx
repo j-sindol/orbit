@@ -7,7 +7,7 @@ import {
   fontSize,
   mb,
 } from '@/utils/styles';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import React from 'react';
 import { View } from 'react-native';
 import { SectionTitle } from './SectionTitle';
@@ -31,14 +31,13 @@ export function DeviceStatusCard({ status }: DeviceStatusCardProps) {
       statusContainer: [
         {
           flexDirection: 'row' as const,
-          flexWrap: 'wrap' as const,
           gap: scale(12),
           width: '100%',
         },
       ],
       statusChip: [
         {
-          width: '47%',
+          flex: 1,
           minWidth: 0,
           backgroundColor: theme.backgroundCard,
           borderWidth: 2,
@@ -71,16 +70,24 @@ export function DeviceStatusCard({ status }: DeviceStatusCardProps) {
       <SectionTitle title="오르비는 지금" />
       <View style={styles.statusContainer}>
         <View style={styles.statusChip}>
-          <Ionicons
-            name={status.isOnline ? 'wifi' : 'wifi-outline'}
-            size={iconSize}
-            color={theme.primary}
-          />
-          <Text style={styles.statusText} fontWeight="black">{status.isOnline ? '연결됨' : '연결 안됨'}</Text>
+          {status.isOnline ? (
+            <Ionicons name="wifi" size={iconSize} color={theme.primary} />
+          ) : (
+            <MaterialCommunityIcons name="wifi-off" size={iconSize} color={theme.primary} />
+          )}
+          <Text style={styles.statusText} fontWeight="black">
+            {status.isOnline ? '연결됨' : '연결 끊김'}
+          </Text>
         </View>
         <View style={styles.statusChip}>
-          <Ionicons name="hardware-chip" size={iconSize} color={theme.primary} />
-          <Text style={styles.statusText} fontWeight="black">{status.isOperating ? '작동중' : '대기중'}</Text>
+          {status.isOperating ? (
+            <MaterialCommunityIcons name="robot" size={iconSize} color={theme.primary} />
+          ) : (
+            <Ionicons name="pause-circle-outline" size={iconSize} color={theme.primary} />
+          )}
+          <Text style={styles.statusText} fontWeight="black">
+            {status.isOperating ? '주행중' : '대기중'}
+          </Text>
         </View>
       </View>
     </View>

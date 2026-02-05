@@ -11,13 +11,16 @@ export type ThemePalette = {
     textSecondary: string;       
     textMuted: string;           
   
-    // 강조
-    primary: string;            
-    accentBlue: string;         
+  // 강조
+  primary: string;            
+  accentBlue: string;
+  /** 캘린더 토요일 텍스트 (다크모드에서 더 잘 보이도록) */
+  calendarSaturdayText: string;
   
     // 카드/버튼
     cardBorder: string;
-    sectionTitleBar: string;      
+    sectionTitleBar: string;    
+    buttonTextOnPrimary?: string  
   
     // 탐사일지 CTA
     reportCtaGradientStart: string;
@@ -48,45 +51,49 @@ export const lightTheme: ThemePalette = {
     textMuted: '#94a3b8',
     primary: '#FFD646',
     accentBlue: '#1D4ED8',
+    calendarSaturdayText: '#1D4ED8',
     cardBorder: 'rgba(11, 17, 32, 0.1)',
     sectionTitleBar: '#FFD646',
-    reportCtaGradientStart: '#0B1120',
-    reportCtaGradientEnd: '#1E293B',
+    reportCtaGradientStart: '#243447',
+    reportCtaGradientEnd: '#3e5066',
     reportCtaBorder: '#FFFFFF',
-    tabBarBackground: 'rgba(255,255,255,0.9)',
-    tabBarBorder: '#f1f5f9',
+    tabBarBackground: '#FFFFFF',
+    tabBarBorder: '#FFFFFF',
     tabBarActive: '#0B1120',
-    tabBarInactive: '#cbd5e1',                   
+    tabBarInactive: '#94a3b8',                   
     iconDefault: '#cbd5e1',                    
     tagBg: '#FFFFFF',
     tagBorder: 'rgba(11, 17, 32, 0.2)',
     tagText: '#0B1120',
+    buttonTextOnPrimary: '#0B1120'
   };
   
   // 다크
   export const darkTheme: ThemePalette = {
     background: '#0B1120',
-    backgroundCard: '#1E293B',
-    backgroundProfileCard: '#1E293B',
+    backgroundCard: '#293548',
+    backgroundProfileCard: '#293548',
     backgroundEmpty: 'rgba(15, 23, 42, 0.5)',  
     text: '#f1f5f9',
-    textSecondary: '#94a3b8',
-    textMuted: '#64748b',
+    textSecondary: '#cbd5e1',
+    textMuted: '#cbd5e1',
     primary: '#FFD646',
-    accentBlue: '#1D4ED8',
+    accentBlue: '#FFD646',
+    calendarSaturdayText: '#94a3b8',
     cardBorder: 'rgba(255, 214, 70, 0.2)', 
     sectionTitleBar: '#FFD646',
-    reportCtaGradientStart: '#1e293b',
-    reportCtaGradientEnd: '#0f172a',
+    reportCtaGradientStart: '#243447',
+    reportCtaGradientEnd: '#3e5066',
     reportCtaBorder: 'rgba(255,255,255,0.1)',
-    tabBarBackground: 'rgba(30, 41, 59, 0.8)',
-    tabBarBorder: '#1e293b',
+    tabBarBackground: '#1E293B',
+    tabBarBorder: '#1E293B',
     tabBarActive: '#FFD646',
-    tabBarInactive: '#475569',
+    tabBarInactive: '#94a3b8',
     iconDefault: '#475569',
     tagBg: 'rgba(255, 214, 70, 0.1)',
     tagBorder: 'rgba(255, 214, 70, 0.3)',
     tagText: '#FFD646',
+    buttonTextOnPrimary: '#0B1120'
   };
 
 export function getTheme(isDark: boolean): ThemePalette {

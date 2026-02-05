@@ -1,30 +1,33 @@
-import { Button, Text } from '@/components/common';
+import { Text } from '@/components/common';
+import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { COLORS, ROUTES, SIZES } from '@/constants';
 import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
+import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import { childrenApi } from '@/services';
 import { useAuthStore } from '@/store';
 import type { ChildProfile } from '@/store/registrationStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import {
-  bgBackground,
   createResponsiveStyles,
   flex1,
   flexRow,
   fontSize,
   mb,
-  textPrimary,
-  textSecondary
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StatusBar, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-const PRIMARY_BLUE = COLORS.primary;
-const PLACEHOLDER_GRAY = COLORS.secondary;
 
 /** 8자리 생년월일 → "2024. 3. 26" 형식 */
 function formatBirthDateDisplay(yyyymmdd: string): string {
@@ -35,10 +38,16 @@ function formatBirthDateDisplay(yyyymmdd: string): string {
   return `${y}. ${m}. ${d}`;
 }
 
+function getAgeDisplay(ageInMonths: number): string {
+  if (ageInMonths < 12) return `${ageInMonths}개월`;
+  const years = Math.floor(ageInMonths / 12);
+  return `${years}세`;
+}
+
 export function ChildProfileScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
+  const { theme } = useTheme();
   const { scale, verticalScale, fontScale } = useResponsive();
   const childProfileRegistered = useRegistrationStore((s) => s.childProfileRegistered);
   const storedProfile = useRegistrationStore((s) => s.childProfile);
@@ -59,7 +68,6 @@ export function ChildProfileScreen() {
 
   const isEditMode = !!storedProfile;
 
-  // 진입 시 서버에서 아이 프로필 조회 후 스토어/AsyncStorage 동기화
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -98,7 +106,6 @@ export function ChildProfileScreen() {
     return () => { cancelled = true; };
   }, [accessToken, refreshTokens, syncChildProfileFromServer]);
 
-  // 서버 동기화 후, 로컬에만 있는 경우 AsyncStorage에서 스토어로 채우기 + notesTags 동기화
   useEffect(() => {
     if (loading) return;
     if (storedProfile) {
@@ -123,157 +130,241 @@ export function ChildProfileScreen() {
 
   const styles = createResponsiveStyles(
     {
-      container: [flex1, bgBackground],
+      container: [flex1, { backgroundColor: theme.background }],
       scrollContent: [
         {
           flexGrow: 1,
+          paddingTop: verticalScale(SIZES.spacing.md),
+          paddingBottom: scale(100),
+          paddingHorizontal: scale(SIZES.spacing.lg),
         },
       ],
-      headerContainer: [
+      headerWrapper: [{ marginHorizontal: -scale(SIZES.spacing.lg) }],
+      headerSpacer: [{ marginBottom: scale(16) }],
+      profileCard: [
         {
-          paddingTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(16),
-          paddingBottom: scale(16),
-          marginBottom: scale(32),
+          backgroundColor: theme.backgroundProfileCard ?? theme.backgroundCard,
+          borderRadius: scale(24),
+          padding: scale(24),
+          marginBottom: scale(24),
+          borderWidth: 1,
+          borderColor: theme.cardBorder,
         },
       ],
-      header: [
+      avatarWrap: [
         {
-          flexDirection: 'row' as const,
-          alignItems: 'center' as const,
+          alignSelf: 'center' as const,
+          marginBottom: scale(16),
+          position: 'relative' as const,
+        },
+      ],
+      avatarCircle: [
+        {
+          width: scale(112),
+          height: scale(112),
+          borderRadius: scale(56),
+          backgroundColor: theme.backgroundCard,
+          borderWidth: 4,
+          borderColor: theme.background,
           justifyContent: 'center' as const,
-          paddingHorizontal: scale(16),
+          alignItems: 'center' as const,
+          overflow: 'hidden' as const,
         },
       ],
-      form: [
-        {
-          paddingHorizontal: scale(16),
-        },
-      ],
-      backButton: [
+      avatarIcon: {},
+      cameraButton: [
         {
           position: 'absolute' as const,
-          left: scale(8),
-          width: scale(24),
-          height: scale(24),
+          bottom: 0,
+          right: scale(4),
+          width: scale(36),
+          height: scale(36),
+          borderRadius: scale(18),
+          backgroundColor: theme.text,
           justifyContent: 'center' as const,
           alignItems: 'center' as const,
+          borderWidth: 2,
+          borderColor: theme.background,
         },
       ],
-      title: [
-        {
-          fontSize: fontScale(20),
-          color: PRIMARY_BLUE,
-          textAlign: 'center' as const,
-        },
+      profileName: [
+        fontSize(fontScale(22)),
+        { color: theme.text, fontWeight: 'bold' as const, textAlign: 'center' as const },
+        mb(scale(4)),
       ],
-      label: [
-        fontSize(fontScale(SIZES.fontSize.medium)),
-        textPrimary,
-        mb(scale(SIZES.spacing.xs)),
-      ],
-      description: [
-        fontSize(fontScale(SIZES.fontSize.small)),
-        textSecondary,
-        mb(scale(SIZES.spacing.md)),
-      ],
-      inputContainer: [
-        {
-          borderBottomWidth: 2,
-          borderBottomColor: PRIMARY_BLUE,
-          paddingBottom: scale(8),
-        },
-      ],
-      input: [
-        fontSize(fontScale(SIZES.fontSize.normal)),
-        textPrimary,
-        { paddingVertical: scale(8) },
-      ],
-      genderContainer: [
+      profileMeta: [
         flexRow,
         {
-          gap: scale(SIZES.spacing.md),
-          marginTop: scale(SIZES.spacing.sm),
+          justifyContent: 'center' as const,
+          alignItems: 'center' as const,
+          flexWrap: 'wrap' as const,
+          gap: scale(8),
         },
       ],
-      genderOption: [
+      profileMetaItem: [
+        fontSize(fontScale(SIZES.fontSize.medium)),
+        { color: theme.textSecondary },
+      ],
+      metaDot: [
+        { width: 4, height: 4, borderRadius: 2, backgroundColor: theme.textMuted },
+      ],
+      notesCard: [
+        {
+          backgroundColor: theme.backgroundCard,
+          borderRadius: scale(24),
+          padding: scale(24),
+          marginBottom: scale(24),
+          borderWidth: 1,
+          borderColor: theme.cardBorder,
+        },
+      ],
+      notesSectionTitle: [
         flexRow,
         {
           alignItems: 'center' as const,
           gap: scale(8),
+          marginBottom: scale(16),
         },
       ],
-      radioButton: [
+      notesSectionTitleText: [
+        fontSize(fontScale(SIZES.fontSize.small)),
+        { color: theme.text, fontWeight: 'bold' as const, letterSpacing: 1 },
+      ],
+      tagsWrap: [
+        {
+          flexDirection: 'row' as const,
+          flexWrap: 'wrap' as const,
+          gap: scale(8),
+          marginBottom: scale(12),
+        },
+      ],
+      tag: [
+        {
+          flexDirection: 'row' as const,
+          alignItems: 'center' as const,
+          gap: scale(8),
+          backgroundColor: theme.tagBg ?? theme.backgroundProfileCard,
+          borderWidth: 1,
+          borderColor: theme.tagBorder ?? theme.cardBorder,
+          paddingHorizontal: scale(12),
+          paddingVertical: scale(8),
+          borderRadius: scale(12),
+        },
+      ],
+      tagText: [
+        fontSize(fontScale(SIZES.fontSize.small)),
+        { color: theme.tagText ?? theme.text },
+      ],
+      notesInputRow: [
+        {
+          flexDirection: 'row' as const,
+          alignItems: 'center' as const,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.cardBorder,
+          paddingVertical: scale(8),
+          gap: scale(12),
+        },
+      ],
+      notesInput: [
+        flex1,
+        fontSize(fontScale(SIZES.fontSize.normal)),
+        { color: theme.text, paddingVertical: scale(4) },
+      ],
+      addTagButton: [
+        {
+          flexDirection: 'row' as const,
+          alignItems: 'center' as const,
+          gap: scale(2),
+          paddingHorizontal: scale(10),
+          paddingVertical: scale(6),
+          borderRadius: scale(8),
+          borderWidth: 2,
+          borderStyle: 'dashed' as const,
+          borderColor: theme.primary + '66',
+          backgroundColor: theme.primary + '1A',
+        },
+      ],
+      addTagButtonText: [
+        fontSize(fontScale(SIZES.fontSize.xsmall)),
+        { color: theme.text, fontWeight: 'bold' as const },
+      ],
+      notesHint: [
+        fontSize(fontScale(11)),
+        { color: theme.textMuted, marginTop: scale(8) },
+      ],
+      form: [{ paddingHorizontal: scale(4) }],
+      label: [
+        fontSize(fontScale(SIZES.fontSize.normal)),
+        { color: theme.text },
+        mb(scale(SIZES.spacing.xs)),
+      ],
+      inputUnderline: [
+        {
+          borderBottomWidth: 1,
+          borderBottomColor: theme.cardBorder,
+          paddingVertical: scale(8),
+        },
+      ],
+      input: [
+        fontSize(fontScale(SIZES.fontSize.normal)),
+        { color: theme.text, paddingVertical: scale(4) },
+      ],
+      genderRow: [
+        flexRow,
+        { gap: scale(16), marginTop: scale(8) },
+      ],
+      genderOption: [
+        flexRow,
+        { alignItems: 'center' as const, gap: scale(8) },
+      ],
+      radioOuter: [
         {
           width: scale(20),
           height: scale(20),
           borderRadius: scale(10),
           borderWidth: 2,
-          borderColor: PRIMARY_BLUE,
+          borderColor: theme.primary,
           justifyContent: 'center' as const,
           alignItems: 'center' as const,
         },
       ],
-      radioButtonSelected: [
+      radioInner: [
         {
           width: scale(12),
           height: scale(12),
           borderRadius: scale(6),
-          backgroundColor: PRIMARY_BLUE,
+          backgroundColor: theme.primary,
         },
       ],
-      genderText: [
-        fontSize(fontScale(SIZES.fontSize.medium)),
-        textPrimary,
-      ],
-      tagsContainer: [
-        flexRow,
+      genderText: [fontSize(fontScale(SIZES.fontSize.medium)), { color: theme.text }],
+      footer: [{ paddingHorizontal: scale(4), paddingBottom: scale(24) }],
+      saveButton: [
         {
-          flexWrap: 'wrap' as const,
-          gap: scale(SIZES.spacing.xs),
-          marginTop: scale(SIZES.spacing.md),
-        },
-      ],
-      tag: [
-        flexRow,
-        {
-          backgroundColor: COLORS.accent,
-          borderRadius: scale(SIZES.borderRadius.md),
-          paddingHorizontal: scale(12),
-          paddingVertical: scale(6),
+          backgroundColor: theme.primary,
+          borderRadius: scale(16),
+          height: scale(56),
+          justifyContent: 'center' as const,
           alignItems: 'center' as const,
-          gap: scale(6),
+          flexDirection: 'row' as const,
+          gap: scale(8),
         },
       ],
-      tagText: [
-        fontSize(fontScale(SIZES.fontSize.small)),
-        textPrimary,
-      ],
-      buttonContainer: [
-        {
-          marginTop: verticalScale(SIZES.spacing.xl * 2),
-        },
+      saveButtonDisabled: [{ opacity: 0.6 }],
+      saveButtonText: [
+        fontSize(fontScale(SIZES.fontSize.large)),
+        { color: theme.buttonTextOnPrimary ?? theme.text, fontWeight: 'bold' as const },
       ],
       errorText: [
         fontSize(fontScale(SIZES.fontSize.small)),
-        { color: COLORS.error, marginTop: scale(8) },
+        { color: COLORS.error, marginTop: scale(8), textAlign: 'center' as const },
       ],
-      fieldRow: [
-        {
-          borderBottomWidth: 1,
-          borderBottomColor: PRIMARY_BLUE,
-          paddingVertical: scale(8),
-        },
-      ],
-      fieldValue: [
-        fontSize(fontScale(SIZES.fontSize.normal)),
-        textPrimary,
-      ],
+      loadingText: [fontSize(fontScale(SIZES.fontSize.normal)), { color: theme.textSecondary }],
     },
     { scale, verticalScale, fontScale }
   );
 
   const handleAddNote = () => {
-    const trimmedNote = specialNotes.trim();
+    const trimmedNote = specialNotes.trim().slice(0, 20);
     if (trimmedNote && !notesTags.includes(trimmedNote)) {
       setNotesTags([...notesTags, trimmedNote]);
       setSpecialNotes('');
@@ -281,14 +372,19 @@ export function ChildProfileScreen() {
   };
 
   const handleRemoveNote = (noteToRemove: string) => {
-    setNotesTags(notesTags.filter(note => note !== noteToRemove));
+    setNotesTags(notesTags.filter((note) => note !== noteToRemove));
+  };
+
+  const onCameraPress = () => {
+    // 목업: 사진 업로드 API 미구현
   };
 
   function getAgeInMonths(birthDateStr: string): number {
     const normalized = birthDateStr.replace(/-/g, '');
-    const y = parseInt(normalized.slice(0, 4),10);
-    const m = parseInt(normalized.slice(4, 6),10);
-    const d = parseInt(normalized.slice(6, 8),10);
+    if (normalized.length !== 8) return 0;
+    const y = parseInt(normalized.slice(0, 4), 10);
+    const m = parseInt(normalized.slice(4, 6), 10);
+    const d = parseInt(normalized.slice(6, 8), 10);
     const birth = new Date(y, m - 1, d);
     const today = new Date();
     return (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth());
@@ -296,7 +392,6 @@ export function ChildProfileScreen() {
 
   const handleUpdateProfile = async () => {
     if (!storedProfile) return;
-
     let token = accessToken;
     if (!token) {
       const ok = await refreshTokens();
@@ -306,14 +401,11 @@ export function ChildProfileScreen() {
       setErrorMessage('로그인이 필요합니다.');
       return;
     }
-
     const notesPayload = notesTags.length > 0 ? notesTags.join('\n') : null;
-
     setIsUpdateSubmitting(true);
     setErrorMessage('');
     try {
       const response = await childrenApi.updateChildNotes(token, { notes: notesPayload });
-
       const updated: ChildProfile = {
         ...storedProfile,
         notes: response.notes ? response.notes.split('\n').filter(Boolean) : undefined,
@@ -324,7 +416,7 @@ export function ChildProfileScreen() {
       } catch (error) {
         console.error('아이 프로필 수정 로컬 저장 실패:', error);
       }
-      navigation.navigate(ROUTES.MAIN_TABS, { screen: ROUTES.HOME });
+      navigation.navigate(ROUTES.MAIN_TABS as never);
     } catch (error) {
       const err = error as { status?: number; data?: { detail?: string } };
       const message =
@@ -343,63 +435,53 @@ export function ChildProfileScreen() {
 
   const handleSave = async () => {
     if (!name.trim() || !birthDate.trim() || !gender) {
-      console.log('필수 정보를 모두 입력해주세요');
+      setErrorMessage('필수 정보를 모두 입력해주세요.');
       return;
     }
     if (isSubmitting) return;
     setIsSubmitting(true);
-
+    setErrorMessage('');
     const normalizedBirth = birthDate.replace(/\D/g, '');
     if (normalizedBirth.length !== 8) {
       setErrorMessage('생년월일은 8자리를 입력해주세요.');
       setIsSubmitting(false);
       return;
     }
-
     let token = accessToken;
     if (!token) {
       const refreshed = await refreshTokens();
-      if (refreshed) {
-        token = useAuthStore.getState().accessToken;
-      }
+      if (refreshed) token = useAuthStore.getState().accessToken;
     }
     if (!token) {
-      setErrorMessage('로그인이 필요합니다');
+      setErrorMessage('로그인이 필요합니다.');
       setIsSubmitting(false);
       return;
     }
-
     const birthFormatted = formatBirthDate(normalizedBirth);
     const notesPayload = notesTags.length > 0 ? notesTags.join('\n') : null;
-
     try {
-      setErrorMessage('');
       const response = await childrenApi.createChild(token, {
         name: name.trim(),
         birth: birthFormatted,
         gender,
         notes: notesPayload,
       });
-
       const childProfile: ChildProfile = {
         childId: String(response.id),
         name: response.name,
-        ageInMonths: getAgeInMonths(response.birth),
-        birthDate: birthDate.trim(), // 이거 로직에 연결되어야함
+        ageInMonths: getAgeInMonths(normalizedBirth),
+        birthDate: normalizedBirth,
         gender: response.gender,
         notes: response.notes ? response.notes.split('\n').filter(Boolean) : undefined,
       };
-
       useRegistrationStore.getState().setChildProfileRegistered(true);
       useRegistrationStore.getState().setChildProfile(childProfile);
-
       try {
         await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_REGISTERED, 'true');
         await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.CHILD_PROFILE_DATA, JSON.stringify(childProfile));
       } catch (error) {
         console.error('아이 프로필 등록 상태 저장 실패:', error);
       }
-
       navigation.navigate('MainTabs' as never);
     } catch (error) {
       const err = error as { status?: number; data?: unknown };
@@ -408,7 +490,7 @@ export function ChildProfileScreen() {
           ? (err.data as { detail?: string }).detail
           : null;
       if (err?.status === 400 && detail === 'Device not linked') {
-        setErrorMessage('기기 등록이 필요합니다');
+        setErrorMessage('기기 등록이 필요합니다.');
       } else {
         setErrorMessage('아이 프로필 등록에 실패했습니다. 다시 시도해주세요.');
       }
@@ -418,220 +500,179 @@ export function ChildProfileScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: topInset, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom }]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={flex1}
-      >
+    <View
+      style={[
+        styles.container,
+        {
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          paddingBottom: insets.bottom,
+        },
+      ]}
+    >
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={flex1}>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* 헤더 */}
-          <View style={styles.headerContainer}>
-            <View style={styles.header}>
-              <TouchableOpacity style={styles.backButton} onPress={() => navigation.navigate('MainTabs' as never)}>
-                <Ionicons name="chevron-back" size={24} color="#000" />
-              </TouchableOpacity>
-              <Text style={styles.title} fontWeight="bold">아이 프로필</Text>
-            </View>
+          <View style={[styles.headerWrapper, styles.headerSpacer]}>
+            <ScreenHeader
+              title={isEditMode ? '아이 프로필 수정' : '아이 프로필 등록'}
+              onBack={() => navigation.navigate('MainTabs' as never)}
+              insetByParent
+            />
           </View>
 
-          <View style={styles.form}>
-            {loading ? (
-              <View style={mb(verticalScale(SIZES.spacing.lg))}>
-                <Text style={styles.label} fontWeight="regular">아이 프로필 불러오는 중...</Text>
-              </View>
-            ) : fetchError ? (
-              <View style={mb(verticalScale(SIZES.spacing.lg))}>
-                <Text style={[styles.label, { color: COLORS.error }]} fontWeight="regular">{fetchError}</Text>
-              </View>
-            ) : isEditMode ? (
-              <>
-                {/* 보기/수정 모드: 이름·생년월일·성별 읽기 전용, 특이사항만 수정 */}
-                <View style={mb(verticalScale(SIZES.spacing.lg))}>
-                  <Text style={styles.label} fontWeight="medium">이름</Text>
-                  <View style={styles.fieldRow}>
-                    <Text style={styles.fieldValue} fontWeight="regular">{storedProfile!.name}</Text>
+          {loading ? (
+            <View style={[styles.form, mb(scale(24))]}>
+              <Text style={styles.loadingText}>아이 프로필 불러오는 중...</Text>
+            </View>
+          ) : fetchError ? (
+            <View style={[styles.form, mb(scale(24))]}>
+              <Text style={[styles.loadingText, styles.errorText]}>{fetchError}</Text>
+            </View>
+          ) : (
+            <>
+              {/* 프로필 카드: 아바타(아이콘) + 카메라 목업, 이름/나이/성별/생년월일 */}
+              <View style={styles.profileCard}>
+                <View style={styles.avatarWrap}>
+                  <View style={styles.avatarCircle}>
+                    <Ionicons name="person" size={scale(56)} color={theme.textMuted} />
                   </View>
+                  <TouchableOpacity
+                    style={styles.cameraButton}
+                    onPress={onCameraPress}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons name="camera-outline" size={scale(18)} color={theme.primary} />
+                  </TouchableOpacity>
                 </View>
-
-                <View style={mb(verticalScale(SIZES.spacing.lg))}>
-                  <Text style={styles.label} fontWeight="medium">생년월일</Text>
-                  <View style={styles.fieldRow}>
-                    <Text style={styles.fieldValue} fontWeight="regular">
-                      {formatBirthDateDisplay(storedProfile!.birthDate ?? '')}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={mb(verticalScale(SIZES.spacing.lg))}>
-                  <Text style={styles.label} fontWeight="medium">성별</Text>
-                  <View style={styles.genderContainer}>
-                    <View style={styles.genderOption}>
-                      <View style={styles.radioButton}>
-                        {storedProfile!.gender === 'M' && <View style={styles.radioButtonSelected} />}
+                {isEditMode ? (
+                  <>
+                    <Text style={styles.profileName}>{storedProfile!.name}</Text>
+                    <View style={styles.profileMeta}>
+                      <Text style={styles.profileMetaItem}>{getAgeDisplay(storedProfile!.ageInMonths)}</Text>
+                      <View style={styles.metaDot} />
+                      <Text style={styles.profileMetaItem}>{storedProfile!.gender === 'M' ? '남아' : '여아'}</Text>
+                      <View style={styles.metaDot} />
+                      <Text style={styles.profileMetaItem}>{formatBirthDateDisplay(storedProfile!.birthDate ?? '')}</Text>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <View style={mb(scale(12))}>
+                      <Text style={styles.label}>이름</Text>
+                      <View style={styles.inputUnderline}>
+                        <TextInput
+                          style={styles.input}
+                          placeholder="자녀의 이름을 입력해주세요."
+                          placeholderTextColor={theme.textMuted}
+                          value={name}
+                          onChangeText={setName}
+                        />
                       </View>
-                      <Text style={styles.genderText} fontWeight="regular">남아</Text>
                     </View>
-                    <View style={styles.genderOption}>
-                      <View style={styles.radioButton}>
-                        {storedProfile!.gender === 'F' && <View style={styles.radioButtonSelected} />}
+                    <View style={mb(scale(12))}>
+                      <Text style={styles.label}>생년월일 (8자리)</Text>
+                      <View style={styles.inputUnderline}>
+                        <TextInput
+                          style={styles.input}
+                          placeholder="ex) 20240101"
+                          placeholderTextColor={theme.textMuted}
+                          value={birthDate}
+                          onChangeText={setBirthDate}
+                          keyboardType="number-pad"
+                          maxLength={8}
+                        />
                       </View>
-                      <Text style={styles.genderText} fontWeight="regular">여아</Text>
                     </View>
-                  </View>
-                </View>
-
-                <View style={mb(verticalScale(SIZES.spacing.lg))}>
-                  <Text style={styles.label} fontWeight="medium">특이사항</Text>
-                  <Text style={styles.description} fontWeight="regular">
-                    아이의 특이사항을 입력해주세요.
-                  </Text>
-                  <View style={styles.inputContainer}>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="특이사항을 입력하고 엔터를 눌러주세요"
-                      placeholderTextColor={PLACEHOLDER_GRAY}
-                      value={specialNotes}
-                      onChangeText={setSpecialNotes}
-                      onSubmitEditing={handleAddNote}
-                      returnKeyType="done"
-                    />
-                  </View>
-                  {notesTags.length > 0 && (
-                    <View style={styles.tagsContainer}>
-                      {notesTags.map((note, index) => (
-                        <View key={index} style={styles.tag}>
-                          <Text style={styles.tagText} fontWeight="medium">{note}</Text>
-                          <TouchableOpacity onPress={() => handleRemoveNote(note)}>
-                            <Ionicons name="close-circle" size={scale(16)} color={PRIMARY_BLUE} />
-                          </TouchableOpacity>
-                        </View>
-                      ))}
+                    <View>
+                      <Text style={styles.label}>성별</Text>
+                      <View style={styles.genderRow}>
+                        <TouchableOpacity style={styles.genderOption} onPress={() => setGender('M')} activeOpacity={0.7}>
+                          <View style={styles.radioOuter}>
+                            {gender === 'M' && <View style={styles.radioInner} />}
+                          </View>
+                          <Text style={styles.genderText}>남아</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.genderOption} onPress={() => setGender('F')} activeOpacity={0.7}>
+                          <View style={styles.radioOuter}>
+                            {gender === 'F' && <View style={styles.radioInner} />}
+                          </View>
+                          <Text style={styles.genderText}>여아</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
-                  )}
-                </View>
-
-                <View style={styles.buttonContainer}>
-                  <Button
-                    title={isUpdateSubmitting ? '저장 중...' : '아이 프로필 수정'}
-                    onPress={handleUpdateProfile}
-                    variant="primary"
-                    disabled={isUpdateSubmitting}
-                    loading={isUpdateSubmitting}
-                  />
-                </View>
-                {!!errorMessage && (
-                  <Text style={styles.errorText} fontWeight="regular">
-                    {errorMessage}
-                  </Text>
+                  </>
                 )}
-              </>
-            ) : (
-              <>
-                {/* 등록 모드 (서버에 아이 없음) */}
-                <View style={mb(verticalScale(SIZES.spacing.lg))}>
-                  <Text style={styles.label} fontWeight="medium">이름</Text>
-                  <View style={styles.inputContainer}>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="자녀의 이름을 입력해주세요."
-                      placeholderTextColor={PLACEHOLDER_GRAY}
-                      value={name}
-                      onChangeText={setName}
-                    />
-                  </View>
-                </View>
+              </View>
 
-                <View style={mb(verticalScale(SIZES.spacing.lg))}>
-                  <Text style={styles.label} fontWeight="medium">생년월일</Text>
-                  <Text style={styles.description} fontWeight="regular">
-                    아이의 생년월일 8자리를 입력해주세요.
-                  </Text>
-                  <View style={styles.inputContainer}>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="ex) 20241211"
-                      placeholderTextColor={PLACEHOLDER_GRAY}
-                      value={birthDate}
-                      onChangeText={setBirthDate}
-                      keyboardType="number-pad"
-                      maxLength={8}
-                    />
-                  </View>
+              {/* 특이사항 등록/수정 */}
+              <View style={styles.notesCard}>
+                <View style={styles.notesSectionTitle}>
+                  <Ionicons name="star" size={scale(20)} color={theme.primary} />
+                  <Text style={styles.notesSectionTitleText}>{isEditMode ? '특이사항 수정' : '특이사항 등록'}</Text>
                 </View>
-
-                <View style={mb(verticalScale(SIZES.spacing.lg))}>
-                  <Text style={styles.label} fontWeight="medium">성별</Text>
-                  <Text style={styles.description} fontWeight="regular">
-                    아이의 성별을 선택해주세요
-                  </Text>
-                  <View style={styles.genderContainer}>
-                    <TouchableOpacity style={styles.genderOption} onPress={() => setGender('M')}>
-                      <View style={styles.radioButton}>
-                        {gender === 'M' && <View style={styles.radioButtonSelected} />}
-                      </View>
-                      <Text style={styles.genderText} fontWeight="regular">남아</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.genderOption} onPress={() => setGender('F')}>
-                      <View style={styles.radioButton}>
-                        {gender === 'F' && <View style={styles.radioButtonSelected} />}
-                      </View>
-                      <Text style={styles.genderText} fontWeight="regular">여아</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                <View style={mb(verticalScale(SIZES.spacing.lg))}>
-                  <Text style={styles.label} fontWeight="medium">특이사항</Text>
-                  <Text style={styles.description} fontWeight="regular">
-                    아이의 특이사항을 입력해주세요.
-                  </Text>
-                  <View style={styles.inputContainer}>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="특이사항을 입력하고 엔터를 눌러주세요"
-                      placeholderTextColor={PLACEHOLDER_GRAY}
-                      value={specialNotes}
-                      onChangeText={setSpecialNotes}
-                      onSubmitEditing={handleAddNote}
-                      returnKeyType="done"
-                    />
-                  </View>
-                  {notesTags.length > 0 && (
-                    <View style={styles.tagsContainer}>
-                      {notesTags.map((note, index) => (
-                        <View key={index} style={styles.tag}>
-                          <Text style={styles.tagText} fontWeight="medium">{note}</Text>
-                          <TouchableOpacity onPress={() => handleRemoveNote(note)}>
-                            <Ionicons name="close-circle" size={scale(16)} color={PRIMARY_BLUE} />
-                          </TouchableOpacity>
-                        </View>
-                      ))}
+                <View style={styles.tagsWrap}>
+                  {notesTags.map((note, index) => (
+                    <View key={index} style={styles.tag}>
+                      <Text style={styles.tagText}>{note}</Text>
+                      <TouchableOpacity onPress={() => handleRemoveNote(note)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                        <Ionicons name="close" size={scale(16)} color={theme.textMuted} />
+                      </TouchableOpacity>
                     </View>
-                  )}
+                  ))}
                 </View>
+                <View style={styles.notesInputRow}>
+                  <TextInput
+                    style={styles.notesInput}
+                    placeholder="특이사항 입력 (20자 이내)"
+                    placeholderTextColor={theme.textMuted}
+                    value={specialNotes}
+                    onChangeText={setSpecialNotes}
+                    onSubmitEditing={handleAddNote}
+                    returnKeyType="done"
+                    maxLength={20}
+                  />
+                  <TouchableOpacity style={styles.addTagButton} onPress={handleAddNote} activeOpacity={0.7}>
+                    <Ionicons name="add" size={scale(14)} color={theme.text} />
+                    <Text style={styles.addTagButtonText}>추가</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.notesHint}>
+                  * 아이의 특징을 입력해주세요.
+                </Text>
+              </View>
 
-            {/* 저장 버튼 */}
-            <View style={styles.buttonContainer}>
-              <Button
-                title="아이 프로필 저장"
-                onPress={handleSave}
-                variant="primary"
-                disabled={isSubmitting}
-                loading={isSubmitting}
-              />
-            </View>
-            {!!errorMessage && (
-              <Text style={styles.errorText} fontWeight="regular">
-                {errorMessage}
-              </Text>
-            )}
+              <View style={styles.footer}>
+                {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+                {isEditMode ? (
+                  <TouchableOpacity
+                    style={[styles.saveButton, isUpdateSubmitting && styles.saveButtonDisabled]}
+                    onPress={handleUpdateProfile}
+                    disabled={isUpdateSubmitting}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.saveButtonText}>
+                      {isUpdateSubmitting ? '저장 중...' : '아이 프로필 저장'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={[styles.saveButton, isSubmitting && styles.saveButtonDisabled]}
+                    onPress={handleSave}
+                    disabled={isSubmitting}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.saveButtonText}>
+                      {isSubmitting ? '저장 중...' : '아이 프로필 저장'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             </>
-            )}
-          </View>
-          
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
