@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+"""Long-term memory service based on a vector database.
+
+This module stores and retrieves conversational facts/preferences/constraints
+into a ChromaDB collection and can augment an LLM system instruction.
+"""
+
 import json
 import math
 import random
@@ -12,23 +18,22 @@ from typing import Any, Dict, List, Optional
 
 import chromadb
 from app.services.llm_handler import LLMHandler
-
-_EMOTION_LABELS = ("행복", "슬픔", "평온", "화남", "지침")
+from app.utils.datetime_utils import now_iso_utc
+from app.utils.json_utils import extract_first_json_object
 
 
 def _server_root() -> Path:
+    """Return server root directory (project-level)."""
     return Path(__file__).resolve().parents[2]
 
 
 def _cache_root() -> Path:
+    """Return cache root directory used by this service."""
     return _server_root() / ".cache"
 
 
-def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
 def _stable_fallback_embedding(text: str, *, dim: int = 768) -> List[float]:
+    """Create a deterministic pseudo-embedding for offline fallback."""
     seed = int.from_bytes(sha256(text.encode("utf-8")).digest()[:8], "big")
     rng = random.Random(seed)
     vec = [rng.uniform(-1.0, 1.0) for _ in range(dim)]
@@ -39,30 +44,27 @@ def _stable_fallback_embedding(text: str, *, dim: int = 768) -> List[float]:
 
 
 def _extract_first_json(text: str) -> Optional[Dict[str, Any]]:
-    m = re.search(r"\{.*\}", text, flags=re.DOTALL)
-    if not m:
-        return None
-    chunk = m.group(0)
-    try:
-        obj = json.loads(chunk)
-    except Exception:
-        return None
-    return obj if isinstance(obj, dict) else None
+    """Extract the first JSON object from a text response."""
+    return extract_first_json_object(text)
 
 
 def _normalize_memory_item(text: str) -> str:
+    """Normalize a memory item string."""
     cleaned = text.strip()
     cleaned = re.sub(r"\s+", " ", cleaned)
     return cleaned
 
 
 def _memory_id(*, device_id: str, kind: str, text: str) -> str:
+    """Create a stable ID for a memory item."""
     raw = f"{device_id}|{kind}|{_normalize_memory_item(text)}"
     return sha256(raw.encode("utf-8")).hexdigest()
 
 
 @dataclass
 class RetrievedMemory:
+    """A retrieved memory item from vector search."""
+
     text: str
     distance: float
     metadata: Dict[str, Any]
@@ -73,6 +75,8 @@ class RetrievedMemory:
 
 
 class LongTermMemoryService:
+    """Store and retrieve long-term memories using ChromaDB."""
+
     def __init__(
         self,
         *,
@@ -92,25 +96,10 @@ class LongTermMemoryService:
         self.state_path = _cache_root() / "memory_state.json"
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
 
-    def _load_state(self) -> Dict[str, Any]:
-        if not self.state_path.exists():
-            return {}
-        try:
-            data = json.loads(self.state_path.read_text(encoding="utf-8"))
-        except Exception:
-            return {}
-        return data if isinstance(data, dict) else {}
-
-    def _save_state(self, state: Dict[str, Any]) -> None:
-        tmp = self.state_path.with_suffix(self.state_path.suffix + ".tmp")
-        tmp.write_text(
-            json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        tmp.replace(self.state_path)
-
     async def embed_text(
         self, llm_service: LLMHandler, text: str
     ) -> List[float]:
+        """Embed text via LLM service or deterministic fallback."""
         if hasattr(llm_service, "embed_text"):
             try:
                 vec = await llm_service.embed_text(text)
@@ -127,6 +116,7 @@ class LongTermMemoryService:
     async def rewrite_query(
         self, llm_service: LLMHandler, user_text: str
     ) -> str:
+        """Rewrite user text into a short vector-search-friendly query."""
         prompt = (
             "너는 벡터DB 검색용 쿼리 재작성기다.\n"
             "입력 문장을 보고 검색에 유리한 짧은 키워드/구문으로 바꿔라.\n"
@@ -151,6 +141,7 @@ class LongTermMemoryService:
         top_k: int = 3,
         threshold: float = 0.7,
     ) -> List[RetrievedMemory]:
+        """Retrieve relevant memories from vector DB."""
         rewritten = await self.rewrite_query(llm_service, query_text)
         q_emb = await self.embed_text(llm_service, rewritten)
 
@@ -188,6 +179,7 @@ class LongTermMemoryService:
         return out
 
     def format_memories(self, memories: List[RetrievedMemory]) -> str:
+        """Format retrieved memories into a system-instruction block."""
         if not memories:
             return ""
         lines: List[str] = []
@@ -271,7 +263,7 @@ class LongTermMemoryService:
                 emb = await self.embed_text(llm_service, text)
                 mid = _memory_id(device_id=device_id, kind=kind, text=text)
                 metadata: Dict[str, Any] = {
-                    "timestamp": _now_iso(),
+                    "timestamp": now_iso_utc(),
                     "device_id": device_id,
                     "kind": kind,
                     "source": "extract_recent",
@@ -295,6 +287,7 @@ class LongTermMemoryService:
         user_text: str,
         llm_service: LLMHandler,
     ) -> str:
+        """Augment base system instruction with retrieved long-term memories."""
         memories = await self.retrieve(
             device_id=device_id,
             query_text=user_text,

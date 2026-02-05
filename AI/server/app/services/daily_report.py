@@ -1,24 +1,38 @@
+"""Daily report generation helpers.
+
+This module builds a parent-facing daily report from chat logs and image
+captions, using an injected LLM service.
+"""
+
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from app.services.llm_handler import LLMHandler
 
 
 def _clean_text(text: str) -> str:
+    """Normalize user/AI text coming from logs."""
     cleaned = text.strip()
     if cleaned.startswith("&"):
         cleaned = cleaned.lstrip("&").strip()
     return cleaned
 
 
-def _parse_dt(value: Any):
+def _parse_dt(value: Any) -> Optional[datetime]:
+    """Parse an ISO8601 datetime string.
+
+    Args:
+        value: Input value from log payload.
+
+    Returns:
+        Parsed datetime if valid. Otherwise, None.
+    """
     if not isinstance(value, str) or not value.strip():
         return None
     text = value.strip()
     try:
-        from datetime import datetime
-
         if text.endswith("Z"):
             text = text[:-1] + "+00:00"
         return datetime.fromisoformat(text)
@@ -27,6 +41,7 @@ def _parse_dt(value: Any):
 
 
 def _extract_chat_history_from_log_data(log_data: Any) -> List[Dict[str, Any]]:
+    """Extract chat history items from log data."""
     if not isinstance(log_data, dict):
         return []
     chat_history = log_data.get("chat_history")
@@ -55,6 +70,7 @@ def _extract_chat_history_from_log_data(log_data: Any) -> List[Dict[str, Any]]:
 def _extract_image_captions_from_log_data(
     log_data: Any,
 ) -> List[Dict[str, Any]]:
+    """Extract image caption items from log data."""
     if not isinstance(log_data, dict):
         return []
     image_caption = log_data.get("image_caption")
@@ -83,13 +99,14 @@ def _build_timeline_text(
     max_items: int = 80,
     max_chars: int = 6000,
 ) -> str:
+    """Build a time-ordered text timeline from chat and image captions."""
     timeline: List[Dict[str, Any]] = []
     for item in chat_items:
         timeline.append({"kind": "chat", **item})
     for item in caption_items:
         timeline.append({"kind": "image_caption", **item})
 
-    def _sort_key(x: Dict[str, Any]):
+    def _sort_key(x: Dict[str, Any]) -> tuple[int, Optional[datetime]]:
         dt = x.get("dt")
         return (0, dt) if dt is not None else (1, None)
 
@@ -126,35 +143,10 @@ def _build_timeline_text(
     return text[-max_chars:]
 
 
-def _build_conversation_text(
-    history: List[Dict[str, str]],
-    *,
-    max_pairs: int = 40,
-    max_chars: int = 6000,
-) -> str:
-    if not history:
-        return ""
-
-    selected = history[-max_pairs:]
-    lines: List[str] = []
-    for item in selected:
-        user = item.get("user", "")
-        ai = item.get("ai", "")
-        if user:
-            lines.append(f"아이: {user}")
-        if ai:
-            lines.append(f"AI: {ai}")
-
-    text = "\n".join(lines).strip()
-    if len(text) <= max_chars:
-        return text
-
-    return text[-max_chars:]
-
-
 def _build_daily_report_prompt(
     *, user_id: str, date: str, conversation_text: str
 ) -> str:
+    """Create the LLM prompt for daily report generation."""
     return (
         "너는 부모에게 전달할 '아이 일일 리포트' 작성 도우미다.\n"
         "다음은 오늘 아이와 AI의 대화 기록이다. 이 기록만을 근거로 부모용 리포트를 작성해라.\n\n"
@@ -186,6 +178,7 @@ async def generate_daily_report_text(
     llm_service: LLMHandler,
     log_data: Optional[Any] = None,
 ) -> str:
+    """Generate a daily report text from the given log payload."""
     chat_items = (
         _extract_chat_history_from_log_data(log_data)
         if log_data is not None

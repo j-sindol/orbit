@@ -5,15 +5,21 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import logging
+
 import uvicorn
 from app.api.endpoints import router as api_router
 from app.api.system_endpoints import router as system_router
 from app.core.config import settings
+from app.core.exception_handlers import register_exception_handlers
 from app.services.bootstrap import initialize_services
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 # 서비스 핸들러 임포트 (Lifespan에서 모델 로드용)
+
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -23,18 +29,18 @@ async def lifespan(fastapi_app: FastAPI):
     - 시작 시: 무거운 AI 모델들을 GPU 메모리에 로드합니다.
     - 종료 시: 메모리 정리 작업을 수행합니다.
     """
-    print(f"[{settings.PROJECT_NAME}] Server Starting...")
+    logger.info("[%s] Server Starting...", settings.PROJECT_NAME)
     try:
         initialize_services(fastapi_app)
     except Exception as e:
-        print(f"❌ Error loading models: {e}")
+        logger.exception("Error loading models")
         # 모델 로드 실패 시 서버 시작을 멈출지, 경고만 할지 결정 필요
         raise e
 
     yield  # 서버가 실행되는 동안 대기
 
     # 2. 서버 종료 시 정리 작업
-    print(f"[{settings.PROJECT_NAME}] Server Shutting down...")
+    logger.info("[%s] Server Shutting down...", settings.PROJECT_NAME)
     # 예: db.close(), resource.release() 등
 
 
@@ -45,6 +51,8 @@ app = FastAPI(
     description="Kids AI Chatbot Core Server (STT-LLM-TTS Pipeline)",
     lifespan=lifespan,
 )
+
+register_exception_handlers(app)
 
 
 # CORS 미들웨어 설정

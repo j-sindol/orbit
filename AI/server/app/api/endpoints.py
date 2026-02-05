@@ -1,5 +1,9 @@
+"""FastAPI API endpoints for the AI server."""
+
 import json
+import logging
 from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.api.image_endpoints import router as image_router
 from app.api.reports import router as reports_router
@@ -9,14 +13,20 @@ from app.api.schemas import (
     TextChatRequest,
     TextChatResponse,
 )
+from app.core.errors import ServiceNotReadyError
 from app.services.llm_handler import LLMHandler
 from app.services.pipeline import process_chat
 from app.services.stt_handler import STTHandler
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+_memory_service: Optional[Any]
 try:
-    from app.services.long_term_memory import memory_service as _memory_service
+    from app.services.long_term_memory import (
+        memory_service as _imported_memory_service,
+    )
+
+    _memory_service = _imported_memory_service
 except Exception:
     _memory_service = None
 
@@ -25,17 +35,24 @@ router.include_router(reports_router)
 router.include_router(image_router)
 
 
+logger = logging.getLogger(__name__)
+
+
 def _effective_device_id(request: TextChatRequest) -> str:
+    """Resolve effective device_id from request payload."""
     device_id = getattr(request, "device_id", None)
     if isinstance(device_id, str) and device_id:
         return device_id
     return "local"
 
 
-def _messages_from_history_pairs(history: object) -> list[tuple[str, str]]:
+def _messages_from_history_pairs(
+    history: object,
+) -> List[Tuple[str, str]]:
+    """Convert history pair list into LLM message tuples."""
     if not isinstance(history, list):
         return []
-    out: list[tuple[str, str]] = []
+    out: List[Tuple[str, str]] = []
     for item in history:
         if not isinstance(item, dict):
             continue
@@ -47,19 +64,22 @@ def _messages_from_history_pairs(history: object) -> list[tuple[str, str]]:
     return out
 
 
-def _get_chat_history_repo(request: Request):
+def _get_chat_history_repo(request: Request) -> Any:
+    """Fetch chat history repository from application state."""
     repo = getattr(request.app.state, "chat_history_repo", None)
     if repo is None:
-        raise HTTPException(
-            status_code=503, detail="chat_history_repo is not initialized"
+        raise ServiceNotReadyError(
+            "chat_history_repo is not initialized",
+            detail={"service": "chat_history_repo"},
         )
     return repo
 
 
-def _normalize_history_items(history: object) -> list[dict]:
+def _normalize_history_items(history: object) -> List[Dict[str, Any]]:
+    """Normalize history items to list[dict]."""
     if not isinstance(history, list):
         return []
-    out: list[dict] = []
+    out: List[Dict[str, Any]] = []
     for x in history:
         if isinstance(x, dict):
             out.append(x)
@@ -76,19 +96,23 @@ def _normalize_history_items(history: object) -> list[dict]:
 
 
 def get_stt_service(request: Request) -> STTHandler:
+    """Dependency injector for STT service."""
     stt_service = getattr(request.app.state, "stt_service", None)
     if stt_service is None:
-        raise HTTPException(
-            status_code=503, detail="STT service is not initialized"
+        raise ServiceNotReadyError(
+            "STT service is not initialized",
+            detail={"service": "stt_service"},
         )
     return stt_service
 
 
 def get_llm_service(request: Request) -> LLMHandler:
+    """Dependency injector for LLM service."""
     llm_service = getattr(request.app.state, "llm_service", None)
     if llm_service is None:
-        raise HTTPException(
-            status_code=503, detail="LLM service is not initialized"
+        raise ServiceNotReadyError(
+            "LLM service is not initialized",
+            detail={"service": "llm_service"},
         )
     return llm_service
 
@@ -99,18 +123,18 @@ async def chat_text_process(
     request: TextChatRequest,
     llm_service: LLMHandler = Depends(get_llm_service),
 ):
-    """
-    멀티턴 테스트용 텍스트 입력 라우터
+    """멀티턴 테스트용 텍스트 입력 라우터.
 
     Args:
-        request (TextChatRequest): 사용자 입력 ex) {"user_text": "안녕"}
-        llm_service (LLMHandler, optional): LLM 핸들러. Defaults to Depends(get_llm_service).
+        request_ctx: FastAPI request context.
+        request: 사용자 입력 (예: {"user_text": "안녕"}).
+        llm_service: LLM 핸들러.
 
     Raises:
-        HTTPException: LLM 핸들러가 초기화되지 않았을 때 발생
+        HTTPException: LLM 핸들러가 초기화되지 않았을 때 발생.
 
     Returns:
-        TextChatResponse: AI 응답 ex) {"user_text": "안녕", "ai_text": "안녕하세요"}
+        TextChatResponse: AI 응답 (예: {"user_text": "안녕", "ai_text": "안녕하세요"}).
     """
     try:
         received_at = datetime.now(timezone.utc).isoformat()
@@ -166,7 +190,7 @@ async def chat_text_process(
             ai_text=ai_text,
         )
     except Exception as e:
-        print(f"Error processing text chat: {str(e)}")
+        logger.exception("Error processing text chat")
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -176,18 +200,15 @@ async def chat_text_stream(
     request: TextChatRequest,
     llm_service: LLMHandler = Depends(get_llm_service),
 ):
-    """
-    멀티턴 테스트용 텍스트 입력 라우터 (스트리밍)
+    """멀티턴 테스트용 텍스트 입력 라우터 (스트리밍).
 
     Args:
-        request (TextChatRequest): 사용자 입력 ex) {"user_text": "안녕"}
-        llm_service (LLMHandler, optional): LLM 핸들러. Defaults to Depends(get_llm_service).
+        request_ctx: FastAPI request context.
+        request: 사용자 입력 (예: {"user_text": "안녕"}).
+        llm_service: LLM 핸들러.
 
     Returns:
-        StreamingResponse: AI 응답
-
-    Yields:
-        _type_: _description_
+        StreamingResponse: SSE 기반 스트리밍 응답.
     """
     received_at = datetime.now(timezone.utc).isoformat()
     device_id = _effective_device_id(request)
@@ -276,17 +297,18 @@ async def chat_process(
     stt_service: STTHandler = Depends(get_stt_service),
     llm_service: LLMHandler = Depends(get_llm_service),
 ):
-    """
-    오디오 입력 - LLM - 오디오 생성 프로세스 라우터
+    """오디오 입력 - LLM - 오디오 생성 프로세스 라우터.
 
     Args:
-        request (ChatRequest): 사용자 입력 ex) {"audio_data": "base64_audio_data"}
+        request: 사용자 입력 (예: {"audio_data": "base64_audio_data"}).
+        stt_service: STT 핸들러.
+        llm_service: LLM 핸들러.
 
     Raises:
-        HTTPException: LLM 핸들러가 초기화되지 않았을 때 발생
+        HTTPException: LLM 핸들러가 초기화되지 않았을 때 발생.
 
     Returns:
-        ChatResponse: AI 응답 ex) {"user_text": "안녕", "ai_text": "안녕하세요", "audio_data": "base64_audio_data"}
+        ChatResponse: AI 응답.
     """
     try:
         received_at = datetime.now(timezone.utc).isoformat()
@@ -300,5 +322,5 @@ async def chat_process(
         return response
     except Exception as e:
         # 에러 발생 시 500 반환 (실제 운영 시에는 로깅 추가 필요)
-        print(f"Error processing chat: {str(e)}")
+        logger.exception("Error processing chat")
         raise HTTPException(status_code=500, detail=str(e))

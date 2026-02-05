@@ -1,4 +1,5 @@
 from app.api.schemas import ImageDescribeJobResponse, ImageDescribeRequest
+from app.core.errors import ServiceNotReadyError
 from app.services.image_describe_jobs import (
     image_describe_job_store,
     run_image_describe_job,
@@ -15,8 +16,9 @@ async def start_image_describe(
 ) -> ImageDescribeJobResponse:
     llm_service = getattr(request.app.state, "llm_service", None)
     if llm_service is None:
-        raise HTTPException(
-            status_code=503, detail="LLM service is not initialized"
+        raise ServiceNotReadyError(
+            "LLM service is not initialized",
+            detail={"service": "llm_service"},
         )
 
     job = image_describe_job_store.create(
