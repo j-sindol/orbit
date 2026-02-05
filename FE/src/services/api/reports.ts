@@ -37,3 +37,25 @@ export async function createReport(
     body: JSON.stringify({ date }),
   });
 }
+
+export interface LatestImageResponse {
+  url: string;
+  key: string;
+  timestamp: string;
+}
+
+export async function getLatestImage(
+  accessToken: string,
+  date?: string
+): Promise<LatestImageResponse> {
+  const query = date ? `?date=${encodeURIComponent(date)}` : '';
+  return apiRequest<LatestImageResponse>(
+    `/api/v1/app/reports/latest-image${query}`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+}

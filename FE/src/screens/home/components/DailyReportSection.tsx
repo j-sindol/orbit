@@ -16,6 +16,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
+  StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -25,6 +27,7 @@ interface DailyReportSectionProps {
   isFullyRegistered: boolean;
   isLoading: boolean;
   report: string | null;
+  reportImageUrl?: string | null;
   onGenerate: () => void;
 }
 
@@ -32,6 +35,7 @@ export function DailyReportSection({
   isFullyRegistered,
   isLoading,
   report,
+  reportImageUrl = null,
   onGenerate,
 }: DailyReportSectionProps) {
   const { scale, verticalScale, fontScale } = useResponsive();
@@ -278,12 +282,20 @@ export function DailyReportSection({
 
       {isFullyRegistered && report && !isLoading && (
         <View style={styles.imageBlock}>
-          <View style={styles.imagePlaceholder}>
-            <Ionicons name="image-outline" size={scale(36)} color={theme.textSecondary} />
-            <Text style={[styles.imagePlaceholderText, { marginTop: scale(6) }]}>
-              대표 이미지
-            </Text>
-          </View>
+          {reportImageUrl ? (
+            <Image
+              source={{ uri: reportImageUrl }}
+              style={StyleSheet.absoluteFillObject}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={styles.imagePlaceholder}>
+              <Ionicons name="image-outline" size={scale(36)} color={theme.textSecondary} />
+              <Text style={[styles.imagePlaceholderText, { marginTop: scale(6) }]}>
+                대표 이미지
+              </Text>
+            </View>
+          )}
         </View>
       )}
 
