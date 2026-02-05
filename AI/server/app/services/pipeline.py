@@ -1,8 +1,7 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from app.api.schemas import ChatRequest, ChatResponse
-from app.services.llm_chat_history import append_exchange, load_recent_by_user
 from app.services.llm_handler import LLMHandler
 from app.services.long_term_memory import memory_service
 from app.services.stt_handler import STTHandler
@@ -39,8 +38,9 @@ async def process_chat(
 
     user_text = stt_service.transcribe(audio_file_obj)
 
-    history = load_recent_by_user(user_id=request.user_id or "local", limit=5)
-    messages = []
+    device_id = request.user_id or "local"
+    history: list[dict[str, str]] = []
+    messages: list[tuple[Literal["user", "assistant"], str]] = []
     for item in history:
         messages.append(("user", item["user"]))
         messages.append(("assistant", item["ai"]))
@@ -48,7 +48,7 @@ async def process_chat(
 
     system_instruction = await memory_service.build_system_instruction(
         base_system_instruction=getattr(llm_service, "system_instruction", ""),
-        user_id=request.user_id or "local",
+        device_id=device_id,
         user_text=user_text,
         llm_service=llm_service,
     )
@@ -58,12 +58,13 @@ async def process_chat(
         messages=messages,
         system_instruction=system_instruction,
     )
-    append_exchange(user_text, ai_text, user_id=request.user_id or "local")
 
-    await memory_service.maybe_summarize_and_store(
-        user_id=request.user_id or "local",
+    await memory_service.extract_and_store(
+        device_id=device_id,
         llm_service=llm_service,
-        chunk_exchanges=5,
+        recent_history=history,
+        user_text=user_text,
+        ai_text=ai_text,
     )
     # ai_text = "테스트: 코코의 대답 (LLM 결과)"
 
