@@ -1,22 +1,33 @@
 import { ENV } from '@/config/env';
-import type { SSEDeviceStatusPayload } from '@/services/sse';
+import type {
+  SSEDeviceStatusPayload,
+  SSETimelineImagePayload,
+} from '@/services/sse';
 import { parseSSEData } from '@/services/sse';
 import type { DeviceStatus } from '@/store/registrationStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { useEffect } from 'react';
 import EventSource from 'react-native-sse';
 
-/**
- * 기기 상태 SSE 스트림 구독.
- * - ENV.SSE_DEVICE_STATUS_URL 이 비어 있거나 accessToken 이 없으면 연결하지 않음.
- * - device_status 이벤트 수신 시 registrationStore.deviceInfo 의 isOnline, isOperating 만 갱신.
- */
-export function useDeviceStatusSSE(accessToken: string | null) {
+interface UseDeviceStatusSSEOptions {
+  onTimelineImage?: (payload: SSETimelineImagePayload) => void;
+}
+
+export function useDeviceStatusSSE(
+  accessToken: string | null,
+  options?: UseDeviceStatusSSEOptions
+) {
   const setDeviceInfo = useRegistrationStore((s) => s.setDeviceInfo);
   const getDeviceInfo = useRegistrationStore.getState;
 
   useEffect(() => {
     const url = ENV.SSE_DEVICE_STATUS_URL?.trim();
+    // TEMP SSE DEBUG START (remove after verification)
+    console.log('[SSE][TEMP] hook mounted', {
+      url,
+      hasToken: !!accessToken,
+    });
+    // TEMP SSE DEBUG END
     if (!url || !accessToken) return;
 
     const es = new EventSource(url, {
@@ -24,29 +35,74 @@ export function useDeviceStatusSSE(accessToken: string | null) {
         Authorization: `Bearer ${accessToken}`,
       },
     });
+    // TEMP SSE DEBUG START (remove after verification)
+    console.log('[SSE][TEMP] connecting', { url });
+    // TEMP SSE DEBUG END
 
-    const handleDeviceStatus: Parameters<EventSource['addEventListener']>[1] = (event) => {
-        if (!('data' in event) || typeof event.data !== 'string') return;
-        const payload = parseSSEData<SSEDeviceStatusPayload>(event.data);
-        if (!payload) return;
-        const prev = getDeviceInfo().deviceInfo;
-        const next: DeviceStatus = prev
-          ? { ...prev, isOnline: payload.isOnline, isOperating: payload.isOperating }
-          : { batteryPercent: 0, isOnline: payload.isOnline, isOperating: payload.isOperating };
-        setDeviceInfo(next);
-      };
+    const handleDeviceStatus: Parameters<EventSource['addEventListener']>[1] = (
+      event
+    ) => {
+      if (!('data' in event) || typeof event.data !== 'string') return;
+      const payload = parseSSEData<SSEDeviceStatusPayload>(event.data);
+      if (!payload) return;
+
+      const prev = getDeviceInfo().deviceInfo;
+      const next: DeviceStatus = prev
+        ? {
+            ...prev,
+            isOnline: payload.isOnline,
+            isOperating: payload.isOperating,
+          }
+        : {
+            batteryPercent: 0,
+            isOnline: payload.isOnline,
+            isOperating: payload.isOperating,
+          };
+      setDeviceInfo(next);
+    };
+
+    const handleTimelineImage: Parameters<EventSource['addEventListener']>[1] = (
+      event
+    ) => {
+      if (!('data' in event) || typeof event.data !== 'string') return;
+      const payload = parseSSEData<SSETimelineImagePayload>(event.data);
+      if (!payload) return;
+      if (
+        typeof payload.id !== 'number' ||
+        typeof payload.created_at !== 'string' ||
+        typeof payload.short_result_text !== 'string'
+      ) {
+        return;
+      }
+      // TEMP SSE DEBUG START (remove after verification)
+      console.log('[SSE][TEMP] TIMELINE_IMAGE received', payload);
+      // TEMP SSE DEBUG END
+      options?.onTimelineImage?.(payload);
+    };
+
+    // 중요: 백엔드 이벤트 이름과 동일해야 이벤트 수신 가능
+    es.addEventListener(
+      'device_status' as unknown as Parameters<EventSource['addEventListener']>[0],
+      handleDeviceStatus
+    );
 
     es.addEventListener(
-        'device_status' as unknown as Parameters<EventSource['addEventListener']>[0],
-        handleDeviceStatus
-      );
+      'IMAGE' as unknown as Parameters<EventSource['addEventListener']>[0],
+      handleTimelineImage
+    );
     es.addEventListener('error', (event) => {
-      console.warn('[SSE] device_status error', event);
+      // TEMP SSE DEBUG START (remove after verification)
+      console.log('[SSE][TEMP] error event', event);
+      // TEMP SSE DEBUG END
+      console.warn('[SSE] error', event);
     });
 
     return () => {
-        es.removeAllEventListeners();
+      // TEMP SSE DEBUG START (remove after verification)
+      console.log('[SSE][TEMP] cleanup/close');
+      // TEMP SSE DEBUG END
+      es.removeAllEventListeners();
       es.close();
     };
-}, [accessToken, setDeviceInfo, getDeviceInfo]);
+  }, [accessToken, setDeviceInfo, getDeviceInfo, options?.onTimelineImage]);
 }

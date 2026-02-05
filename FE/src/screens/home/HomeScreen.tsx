@@ -5,6 +5,7 @@ import { useDeviceStatusSSE } from '@/hooks/index';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { reportsApi } from '@/services';
+import type { SSETimelineImagePayload } from '@/services/sse';
 import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { createResponsiveStyles, flex1, px } from '@/utils/styles';
@@ -20,7 +21,7 @@ import { HomeHeader } from './components/HomeHeader';
 import { RegistrationButtons } from './components/RegistrationButtons';
 import { RegistrationProgress } from './components/RegistrationProgress';
 import { ServiceGuideCard } from './components/ServiceGuideCard';
-import { TimelineSection } from './components/TimeLineSection';
+import { TimelineSection, type TimelineEvent } from './components/TimeLineSection';
 
 
 interface HomeScreenProps {
@@ -44,12 +45,21 @@ export function HomeScreen({
   const { scale, verticalScale, fontScale } = useResponsive();
   const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState, syncDeviceRegisteredFromServer, syncChildProfileFromServer } = useRegistrationStore();
   const [dailyReport, setDailyReport] = useState<string | null>(null);
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const reportToShow = dailyReport;
   const { theme } = useTheme();
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
 
-  useDeviceStatusSSE(accessToken);
+  const handleTimelineImage = useCallback((payload: SSETimelineImagePayload) => {
+    const nextEvent: TimelineEvent = {
+      hour: formatTimelineHour(payload.created_at),
+      text: payload.short_result_text,
+    };
+    setTimelineEvents((prev) => [nextEvent, ...prev]);
+  }, []);
+
+  useDeviceStatusSSE(accessToken, { onTimelineImage: handleTimelineImage });
 
   useFocusEffect(
     useCallback(() => {
@@ -125,6 +135,12 @@ export function HomeScreen({
     }
   };
 
+  const fallbackEvents = reportToShow
+    ? getMockReports()[formatDateKey(new Date())]?.timelineEvents ?? []
+    : [];
+  const timelineEventsToShow =
+    timelineEvents.length > 0 ? timelineEvents : fallbackEvents;
+
   return (
     <View style={[styles.container, { paddingTop: topInset, paddingLeft: insets.left, paddingRight: insets.right}]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -162,14 +178,20 @@ export function HomeScreen({
         
 
         <TimelineSection
-  isFullyRegistered={isFullyRegistered}
-  events={
-    reportToShow
-      ? getMockReports()[formatDateKey(new Date())]?.timelineEvents ?? []
-      : undefined
-  }
-/>
+          isFullyRegistered={isFullyRegistered}
+          events={timelineEventsToShow}
+        />
       </ScrollView>
     </View>
   );
+}
+
+function formatTimelineHour(isoDatetime: string): string {
+  const date = new Date(isoDatetime);
+  if (Number.isNaN(date.getTime())) return '';
+  const h = date.getHours();
+  const m = date.getMinutes();
+  const period = h < 12 ? 'AM' : 'PM';
+  const hour12 = h % 12 || 12;
+  return `${period} ${hour12}:${String(m).padStart(2, '0')}`;
 }
