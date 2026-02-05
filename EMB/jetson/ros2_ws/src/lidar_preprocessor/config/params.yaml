@@ -1,8 +1,8 @@
 scan_filter_node:
   ros__parameters:
     # 카메라 화각(FOV) -> 전방 +- 45도 범위
-    min_angle: -45.0
-    max_angle: 45.0   
+    min_angle: -40.0
+    max_angle: 40.0   
     min_dist: 0.1     # 로봇 몸체 노이즈 제거
     max_dist: 4.0     # 원거리 데이터 한계치 설정
 

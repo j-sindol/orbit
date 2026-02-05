@@ -48,7 +48,6 @@ class TrackingNode(Node):
         self.declare_parameter('min_bbox_width', 30.0)
         self.declare_parameter('min_bbox_height', 60.0)
 
-        package_share_dir = get_package_share_directory('tracking_vision')
         model_rel_path = self.get_parameter('model_path').value
         full_model_path = os.path.join(package_share_dir, model_rel_path)
         

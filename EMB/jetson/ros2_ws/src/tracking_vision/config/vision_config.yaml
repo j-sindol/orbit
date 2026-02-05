@@ -10,7 +10,9 @@ tracking_node:
     track_high_thresh: 0.3              # 이 값이 낮아야 아이를 끝까지 물고 감
     track_buffer: 150                   # 가려져도 유지하는 프레임 수 x 27 (fps) 초
     match_thresh: 0.7                   # BoT-SORT의 매칭 강도
-  
+
+    sim_threshold: 0.85                 # Cosine Similarity Threshold (%)
+
     img_size: 640
     device: "0"                         # 젯슨 GPU
     half_precision: true                # FP16 가속

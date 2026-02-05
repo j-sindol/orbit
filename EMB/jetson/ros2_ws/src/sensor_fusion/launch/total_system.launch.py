@@ -72,6 +72,14 @@ def generate_launch_description():
             output='screen'
         ),
 
+        Node(
+            package='lidar_preprocessor',
+            executable='mqtt_bridge_node',
+            name='mqtt_bridge_closer',
+            output='screen',
+            emulate_tty=True
+        ),
+
         # === [3. SENSOR FUSION & OUTPUT] ===
         # 최종 결과 확인을 위한 시각화와 외부 전송용 MQTT 브릿지
 

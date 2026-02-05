@@ -98,7 +98,8 @@ class FusionNode(Node):
                 min_id_index = ids.index(min(ids))
                 target_idx = min_id_index * 5  # 실제 v_data 내의 시작 인덱스
                 
-                # 가장 낮은 ID 객체의 데이터 추출
+                # target_idx = 0
+                # Cosine Similarity를 계산해서 구한 객체
                 obj_id = v_data[target_idx]
                 cx = (v_data[target_idx+1] + v_data[target_idx+3]) / 2.0
                 
