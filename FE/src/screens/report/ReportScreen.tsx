@@ -38,9 +38,11 @@ import {
   ActivityIndicator,
   Animated,
   Dimensions,
+  Image,
   Modal,
   Pressable,
   ScrollView,
+  StyleSheet,
   TouchableOpacity,
   View
 } from 'react-native';
@@ -83,6 +85,7 @@ export function ReportScreen() {
   const [reportSlideIndex, setReportSlideIndex] = useState(0);
   const [reportText, setReportText] = useState<string | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
+  const [reportImageUrl, setReportImageUrl] = useState<string | null>(null);
   const [, setReportNotFound] = useState(false);
 
   const accessToken = useAuthStore((s) => s.accessToken);
@@ -92,23 +95,39 @@ export function ReportScreen() {
   const fetchReport = useCallback(async () => {
     if (!accessToken) {
       setReportText(null);
+      setReportImageUrl(null);
       setReportLoading(false);
       setReportNotFound(false);
       return;
     }
     setReportLoading(true);
     setReportNotFound(false);
+    setReportImageUrl(null);
     try {
-      const res = await reportsApi.getReport(accessToken, selectedKey);
-      setReportText(res.report_text);
-    } catch (err) {
-      const apiErr = err as ApiError;
-      if (apiErr?.status === 404) {
-        setReportNotFound(true);
-        setReportText(null);
+      const [reportSettled, imageSettled] = await Promise.allSettled([
+        reportsApi.getReport(accessToken, selectedKey),
+        reportsApi.getLatestImage(accessToken, selectedKey),
+      ]);
+
+      if (reportSettled.status === 'fulfilled') {
+        setReportText(reportSettled.value.report_text);
+        setReportNotFound(false);
       } else {
+        const apiErr = reportSettled.reason as ApiError;
+        if (apiErr?.status === 404) {
+          setReportNotFound(true);
+        }
         setReportText(null);
       }
+
+      if (imageSettled.status === 'fulfilled') {
+        setReportImageUrl(imageSettled.value.url);
+      } else {
+        setReportImageUrl(null);
+      }
+    } catch (_err) {
+      setReportText(null);
+      setReportImageUrl(null);
     } finally {
       setReportLoading(false);
     }
@@ -878,14 +897,22 @@ export function ReportScreen() {
           title={`${format(selectedDate, 'M월 d일', { locale: ko })}의 탐사일지`}
         />
 
-        {isFullyRegistered && (
+        {isFullyRegistered && reportText && (
           <View style={styles.imageBlock}>
-            <View style={styles.imagePlaceholder}>
-              <Ionicons name="image-outline" size={scale(36)} color={theme.textSecondary} />
-              <Text style={[styles.imagePlaceholderText, { marginTop: scale(6) }]}>
-                대표 이미지
-              </Text>
-            </View>
+            {reportImageUrl ? (
+              <Image
+                source={{ uri: reportImageUrl }}
+                style={StyleSheet.absoluteFillObject}
+                resizeMode="cover"
+              />
+            ) : (
+              <View style={styles.imagePlaceholder}>
+                <Ionicons name="image-outline" size={scale(36)} color={theme.textSecondary} />
+                <Text style={[styles.imagePlaceholderText, { marginTop: scale(6) }]}>
+                  대표 이미지
+                </Text>
+              </View>
+            )}
           </View>
         )}
 
@@ -1034,7 +1061,7 @@ export function ReportScreen() {
             <View style={styles.reportEmptyInner}>
               <Ionicons name="document-text-outline" size={scale(48)} color={theme.textMuted} style={styles.reportEmptyIcon} />
               <Text style={styles.reportEmptyText}>
-                해당 날짜의 리포트가 없습니다.
+                리포트 생성에 실패했어요.{'\n'}다시 생성해보세요.
               </Text>
             </View>
           </View>

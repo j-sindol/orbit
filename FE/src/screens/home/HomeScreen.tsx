@@ -47,6 +47,7 @@ export function HomeScreen({
   const [dailyReport, setDailyReport] = useState<string | null>(null);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
+  const [dailyReportImageUrl, setDailyReportImageUrl] = useState<string | null>(null);
   const reportToShow = dailyReport;
   const { theme } = useTheme();
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
@@ -77,10 +78,22 @@ export function HomeScreen({
         const { deviceRegistered: devReg, childProfileRegistered: childReg } = useRegistrationStore.getState();
         if (cancelled || !token || !devReg || !childReg) return;
         try {
-          const res = await reportsApi.getReport(token, formatDateKey(new Date()));
-          if (!cancelled) setDailyReport(res.report_text);
+          const todayKey = formatDateKey(new Date());
+          const [reportRes, imageRes] = await Promise.allSettled([
+            reportsApi.getReport(token, todayKey),
+            reportsApi.getLatestImage(token, todayKey),
+          ]);
+          if (!cancelled) {
+            if (reportRes.status === 'fulfilled') setDailyReport(reportRes.value.report_text);
+            else setDailyReport(null);
+            if (imageRes.status === 'fulfilled') setDailyReportImageUrl(imageRes.value.url);
+            else setDailyReportImageUrl(null);
+          }
         } catch (err) {
-          if (!cancelled) setDailyReport(null);
+          if (!cancelled) {
+            setDailyReport(null);
+            setDailyReportImageUrl(null);
+          }
         }
       }
       run();
@@ -173,6 +186,7 @@ export function HomeScreen({
           isFullyRegistered={isFullyRegistered}
           isLoading={isLoadingReport}
           report={reportToShow}
+          reportImageUrl={dailyReportImageUrl}
           onGenerate={handleCreateDailyReport}
         />
         
