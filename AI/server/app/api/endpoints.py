@@ -56,6 +56,25 @@ def _get_chat_history_repo(request: Request):
     return repo
 
 
+def _normalize_history_items(history: object) -> list[dict]:
+    if not isinstance(history, list):
+        return []
+    out: list[dict] = []
+    for x in history:
+        if isinstance(x, dict):
+            out.append(x)
+            continue
+        dump = getattr(x, "model_dump", None)
+        if callable(dump):
+            try:
+                d = dump()
+            except Exception:
+                continue
+            if isinstance(d, dict):
+                out.append(d)
+    return out
+
+
 def get_stt_service(request: Request) -> STTHandler:
     stt_service = getattr(request.app.state, "stt_service", None)
     if stt_service is None:
@@ -98,9 +117,13 @@ async def chat_text_process(
         device_id = _effective_device_id(request)
         repo = _get_chat_history_repo(request_ctx)
 
+        incoming_history = _normalize_history_items(
+            getattr(request, "history", None)
+        )
+
         messages = _messages_from_history_pairs(
-            [x.model_dump() for x in request.history]
-            if getattr(request, "history", None)
+            incoming_history
+            if incoming_history
             else repo.load_recent_by_device(device_id=device_id, limit=5)
         )
         messages.append(("user", request.user_text))
@@ -113,7 +136,7 @@ async def chat_text_process(
             system_instruction = (
                 await _memory_service.build_system_instruction(
                     base_system_instruction=base_system_instruction,
-                    user_id=device_id,
+                    device_id=device_id,
                     user_text=request.user_text,
                     llm_service=llm_service,
                 )
@@ -127,10 +150,12 @@ async def chat_text_process(
         repo.append_exchange(request.user_text, ai_text, device_id=device_id)
 
         if _memory_service is not None:
-            await _memory_service.maybe_summarize_and_store(
-                user_id=device_id,
+            await _memory_service.extract_and_store(
+                device_id=device_id,
                 llm_service=llm_service,
-                chunk_exchanges=5,
+                recent_history=incoming_history,
+                user_text=request.user_text,
+                ai_text=ai_text,
             )
 
         responded_at = datetime.now(timezone.utc).isoformat()
@@ -168,9 +193,13 @@ async def chat_text_stream(
     device_id = _effective_device_id(request)
     repo = _get_chat_history_repo(request_ctx)
 
+    incoming_history = _normalize_history_items(
+        getattr(request, "history", None)
+    )
+
     messages = _messages_from_history_pairs(
-        [x.model_dump() for x in request.history]
-        if getattr(request, "history", None)
+        incoming_history
+        if incoming_history
         else repo.load_recent_by_device(device_id=device_id, limit=5)
     )
     messages.append(("user", request.user_text))
@@ -182,7 +211,7 @@ async def chat_text_stream(
             base_system_instruction=getattr(
                 llm_service, "system_instruction", ""
             ),
-            user_id=device_id,
+            device_id=device_id,
             user_text=request.user_text,
             llm_service=llm_service,
         )
@@ -214,10 +243,12 @@ async def chat_text_stream(
             )
 
             if _memory_service is not None:
-                await _memory_service.maybe_summarize_and_store(
-                    user_id=device_id,
+                await _memory_service.extract_and_store(
+                    device_id=device_id,
                     llm_service=llm_service,
-                    chunk_exchanges=5,
+                    recent_history=incoming_history,
+                    user_text=request.user_text,
+                    ai_text=ai_text,
                 )
             responded_at = datetime.now(timezone.utc).isoformat()
             payload = json.dumps(
