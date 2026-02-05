@@ -1,24 +1,32 @@
+"""LLM service wrapper.
+
+This module provides a thin adapter around the Google GenAI client, exposing
+simple text generation, image+text generation, embeddings, and streaming.
+"""
+
 import asyncio
 import mimetypes
 import re
 import urllib.request
-from typing import Iterator, List, Literal, Optional, Tuple
+from typing import Any, Iterator, List, Literal, Optional, Tuple, cast
 
 from google import genai
 from google.genai import types
 
 
 class LLMHandler:
+    """A wrapper service for LLM operations."""
+
     def __init__(
         self,
         model_name: Optional[str] = None,
         base_url: Optional[str] = None,
         system_instruction: str = "",
-    ):
+    ) -> None:
         self.model_name = model_name
         self.base_url = base_url
         self.system_instruction = system_instruction
-        self.model = None
+        self.model: Optional[Any] = None
 
     def configure(
         self,
@@ -28,6 +36,7 @@ class LLMHandler:
         base_url: str,
         system_instruction: str = "",
     ) -> None:
+        """Configure the underlying GenAI client."""
         self.model_name = llm_model_name
         self.base_url = base_url
         self.system_instruction = system_instruction
@@ -39,6 +48,7 @@ class LLMHandler:
     def _resolve_system_instruction(
         self, system_instruction: Optional[str]
     ) -> str:
+        """Choose request-level system instruction or fallback to default."""
         return (
             self.system_instruction
             if system_instruction is None
@@ -51,6 +61,7 @@ class LLMHandler:
         text: str,
         messages: Optional[List[Tuple[Literal["user", "assistant"], str]]],
     ) -> List[types.Content]:
+        """Build GenAI contents from the given prompt and optional messages."""
         if messages:
             contents: List[types.Content] = []
             for role, content in messages:
@@ -73,6 +84,7 @@ class LLMHandler:
     def _build_config(
         self, *, system_instruction: str
     ) -> types.GenerateContentConfig:
+        """Build GenAI generation config."""
         return types.GenerateContentConfig(
             system_instruction=system_instruction,
             safety_settings=[
@@ -84,6 +96,7 @@ class LLMHandler:
         )
 
     def strip_emojis(self, text: str) -> str:
+        """Remove emoji characters from text."""
         if not isinstance(text, str) or not text:
             return ""
 
@@ -119,6 +132,7 @@ class LLMHandler:
             List[Tuple[Literal["user", "assistant"], str]]
         ] = None,
     ) -> str:
+        """Generate a single response text."""
         if self.model is None or not self.model_name:
             return self.strip_emojis("테스트: 코코의 대답 (LLM 결과)")
 
@@ -127,7 +141,9 @@ class LLMHandler:
         )
         contents = self._build_contents(text=text, messages=messages)
 
-        response = self.model.models.generate_content(
+        model = cast(Any, self.model)
+
+        response = model.models.generate_content(
             model=self.model_name,
             config=self._build_config(
                 system_instruction=resolved_system_instruction
@@ -143,6 +159,7 @@ class LLMHandler:
         image_uri: str,
         system_instruction: Optional[str] = None,
     ) -> str:
+        """Generate a response conditioned on an image URI."""
         if self.model is None or not self.model_name:
             return self.strip_emojis("테스트: 이미지 설명 결과 (LLM 결과)")
 
@@ -154,15 +171,16 @@ class LLMHandler:
         if not mime_type:
             mime_type = "image/jpeg"
 
+        model = cast(Any, self.model)
+
         image_part = None
         if hasattr(types.Part, "from_uri") and callable(
             getattr(types.Part, "from_uri")
         ):
             try:
-                image_part = types.Part.from_uri(
-                    uri=image_uri, mime_type=mime_type
-                )
-            except Exception:
+                from_uri = cast(Any, getattr(types.Part, "from_uri"))
+                image_part = from_uri(file_uri=image_uri)
+            except (TypeError, ValueError):
                 image_part = None
 
         if image_part is None:
@@ -184,7 +202,7 @@ class LLMHandler:
             )
         ]
 
-        response = self.model.models.generate_content(
+        response = model.models.generate_content(
             model=self.model_name,
             config=self._build_config(
                 system_instruction=resolved_system_instruction
@@ -199,10 +217,13 @@ class LLMHandler:
         *,
         embedding_model: str = "gemini-embedding-001",
     ) -> List[float]:
+        """Create embedding vector for the given text."""
         if self.model is None:
             raise RuntimeError("LLM client is not initialized")
 
-        response = self.model.models.embed_content(
+        model = cast(Any, self.model)
+
+        response = model.models.embed_content(
             model=embedding_model,
             contents=text,
         )
@@ -222,6 +243,7 @@ class LLMHandler:
             List[Tuple[Literal["user", "assistant"], str]]
         ] = None,
     ) -> Iterator[str]:
+        """Stream response text in sentence-like chunks."""
         if self.model is None or not self.model_name:
             yield self.strip_emojis("테스트: 코코의 대답 (LLM 결과)")
             return
@@ -234,16 +256,18 @@ class LLMHandler:
             system_instruction=resolved_system_instruction
         )
 
+        model = cast(Any, self.model)
+
         # Prefer streaming API if available in current google-genai version.
-        if hasattr(self.model.models, "generate_content_stream"):
-            stream = self.model.models.generate_content_stream(
+        if hasattr(model.models, "generate_content_stream"):
+            stream = model.models.generate_content_stream(
                 model=self.model_name,
                 config=config,
                 contents=contents,
             )
             chunks = stream
         else:
-            response = self.model.models.generate_content(
+            response = model.models.generate_content(
                 model=self.model_name,
                 config=config,
                 contents=contents,

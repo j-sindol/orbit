@@ -1,21 +1,15 @@
 import asyncio
 import html
-import json
-import re
+import logging
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from threading import Lock
 from typing import Dict, Optional
-from zoneinfo import ZoneInfo
 
+from app.utils.datetime_utils import now_iso_kst
+from app.utils.json_utils import extract_first_json_object
 
-def _now_iso() -> str:
-    return (
-        datetime.now(timezone.utc)
-        .astimezone(ZoneInfo("Asia/Seoul"))
-        .isoformat()
-    )
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -45,7 +39,7 @@ class ImageDescribeJobStore:
             device_id=device_id,
             s3_url=s3_url,
             status="pending",
-            received_at=_now_iso(),
+            received_at=now_iso_kst(),
         )
         with self._lock:
             self._jobs[job_id] = job
@@ -59,24 +53,43 @@ class ImageDescribeJobStore:
         with self._lock:
             job = self._jobs.get(job_id)
             if job is None:
+                logger.warning(
+                    "ImageDescribeJobStore.update job not found job_id=%s fields=%s",
+                    job_id,
+                    sorted(fields.keys()),
+                )
                 return
             for k, v in fields.items():
                 if hasattr(job, k):
                     setattr(job, k, v)
+                else:
+                    logger.warning(
+                        "ImageDescribeJobStore.update unknown field=%s job_id=%s",
+                        k,
+                        job_id,
+                    )
 
 
 image_describe_job_store = ImageDescribeJobStore()
 
 
-def _extract_first_json_object(text: str) -> Optional[Dict[str, object]]:
-    m = re.search(r"\{[\s\S]*?\}", text, flags=re.DOTALL)
-    if not m:
-        return None
-    try:
-        obj = json.loads(m.group(0))
-    except json.JSONDecodeError:
-        return None
-    return obj if isinstance(obj, dict) else None
+def _parse_describe_result(raw: str) -> tuple[str, str]:
+    parsed = extract_first_json_object(raw)
+    short_text: Optional[str] = None
+    full_text: Optional[str] = None
+    if parsed is not None:
+        s = parsed.get("short_result_text")
+        f = parsed.get("full_result_text")
+        if isinstance(s, str) and s.strip():
+            short_text = s.strip()
+        if isinstance(f, str) and f.strip():
+            full_text = f.strip()
+
+    if full_text is None:
+        full_text = raw
+    if short_text is None:
+        short_text = _to_short_text(full_text)
+    return short_text, full_text
 
 
 def _to_short_text(text: str, *, max_len: int = 60) -> str:
@@ -94,7 +107,7 @@ async def run_image_describe_job(*, job_id: str, llm_service) -> None:
     image_describe_job_store.update(
         job_id,
         status="running",
-        started_at=_now_iso(),
+        started_at=now_iso_kst(),
     )
 
     prompt = (
@@ -128,21 +141,7 @@ async def run_image_describe_job(*, job_id: str, llm_service) -> None:
         if not raw:
             raise RuntimeError("empty_response")
 
-        parsed = _extract_first_json_object(raw)
-        short_text = None
-        full_text = None
-        if parsed is not None:
-            s = parsed.get("short_result_text")
-            f = parsed.get("full_result_text")
-            if isinstance(s, str) and s.strip():
-                short_text = s.strip()
-            if isinstance(f, str) and f.strip():
-                full_text = f.strip()
-
-        if full_text is None:
-            full_text = raw
-        if short_text is None:
-            short_text = _to_short_text(full_text)
+        short_text, full_text = _parse_describe_result(raw)
 
         image_describe_job_store.update(
             job_id,
@@ -150,14 +149,15 @@ async def run_image_describe_job(*, job_id: str, llm_service) -> None:
             short_result_text=short_text,
             full_result_text=full_text,
             result_text=short_text,
-            responded_at=_now_iso(),
+            responded_at=now_iso_kst(),
         )
     except Exception as e:
+        logger.exception("Image describe job failed job_id=%s", job_id)
         image_describe_job_store.update(
             job_id,
             status="failed",
             error=str(e),
-            responded_at=_now_iso(),
+            responded_at=now_iso_kst(),
         )
 
 

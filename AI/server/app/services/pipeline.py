@@ -1,5 +1,12 @@
+"""Chat pipeline service.
+
+This module orchestrates the end-to-end flow:
+Base64 audio -> STT -> LLM -> TTS -> Base64 audio.
+"""
+
+import logging
 from datetime import datetime, timezone
-from typing import Literal, Optional
+from typing import Dict, List, Literal, Optional, Tuple
 
 from app.api.schemas import ChatRequest, ChatResponse
 from app.services.llm_handler import LLMHandler
@@ -7,6 +14,8 @@ from app.services.long_term_memory import memory_service
 from app.services.stt_handler import STTHandler
 from app.services.tts_handler import tts_service
 from app.utils.data_utils import base64_to_bytesio, bytes_to_base64
+
+logger = logging.getLogger(__name__)
 
 
 async def process_chat(
@@ -16,16 +25,16 @@ async def process_chat(
     *,
     received_at: Optional[str] = None,
 ) -> ChatResponse:
-    """
-    오디오 입력 - LLM - 오디오 생성 프로세스
+    """Run the audio chat pipeline.
 
     Args:
-        request (ChatRequest): 사용자 입력 ex) {"audio_data": "base64_audio_data"}
-        stt_service (STTHandler): STT 핸들러
-        llm_service (LLMHandler): LLM 핸들러
+        request: Incoming request payload.
+        stt_service: STT handler.
+        llm_service: LLM handler.
+        received_at: Optional request timestamp (ISO8601).
 
     Returns:
-        ChatResponse: AI 응답 ex) {"user_text": "안녕", "ai_text": "안녕하세요", "audio_data": "base64_audio_data"}
+        ChatResponse: AI response with synthesized audio in Base64.
     """
     resolved_received_at = (
         received_at
@@ -39,8 +48,8 @@ async def process_chat(
     user_text = stt_service.transcribe(audio_file_obj)
 
     device_id = request.user_id or "local"
-    history: list[dict[str, str]] = []
-    messages: list[tuple[Literal["user", "assistant"], str]] = []
+    history: List[Dict[str, str]] = []
+    messages: List[Tuple[Literal["user", "assistant"], str]] = []
     for item in history:
         messages.append(("user", item["user"]))
         messages.append(("assistant", item["ai"]))
@@ -52,7 +61,7 @@ async def process_chat(
         user_text=user_text,
         llm_service=llm_service,
     )
-    print(system_instruction)
+    logger.debug("system_instruction resolved: %s", system_instruction)
     ai_text = await llm_service.generate_response(
         user_text,
         messages=messages,

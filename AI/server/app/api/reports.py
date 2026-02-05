@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from app.api.schemas import DailyReportRequest, DailyReportResponse
+from app.core.errors import ServiceNotReadyError
 from app.services.daily_report import generate_daily_report_text
 from fastapi import APIRouter, HTTPException, Request
 
@@ -14,8 +15,9 @@ async def create_daily_report(
 ) -> DailyReportResponse:
     llm_service = getattr(request.app.state, "llm_service", None)
     if llm_service is None:
-        raise HTTPException(
-            status_code=503, detail="LLM service is not initialized"
+        raise ServiceNotReadyError(
+            "LLM service is not initialized",
+            detail={"service": "llm_service"},
         )
 
     report_text = await generate_daily_report_text(
