@@ -1,45 +1,351 @@
-import logging
+from __future__ import annotations
 
-from app.domains.devices.model import Device
-from app.domains.telemetry.model import DeviceStatusLog
-from app.domains.telemetry.schema import MQTTMessageSchema
+import logging
+from datetime import datetime, timezone
+from typing import Any
+
+from app.core.db.session import SessionLocal
+from app.domains.telemetry import repository
+from app.domains.telemetry.schema import EventPayload, HeartbeatPayload
+from app.infra.ai_client.http import (
+    AIRequestHTTPError,
+    AIRequestInvalidResponseError,
+    AIRequestNetworkError,
+    AIRequestTimeoutError,
+    request_chat_text_process,
+    request_image_describe,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
-from sqlalchemy.sql import func
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
+EVENT_IMG = "IMG"
+EVENT_CONVERSATION = "CONVERSATION"
+STATUS_HEARTBEAT = "HEARTBEAT"
 
-async def save_sensor_data(db: AsyncSession, message: MQTTMessageSchema):
-    # 1. 시리얼 넘버로 기기 찾기
-    query = select(Device).where(Device.serial_no == message.serial_no)
-    result = await db.execute(query)
-    device = result.scalar_one_or_none()
 
-    if not device:
-        logger.error(
-            f"[로그 저장 실패] 등록되지 않은 기기입니다: {message.serial_no}"
-        )
-        return
-
-    # 2. 저장할 데이터 객체 생성
-    new_log = DeviceStatusLog(
-        device_id=device.id,
-        payload=message.payload,
-        battery_percent=message.battery,
-        is_driving=message.is_driving,
-        status_type="SENSOR_STATUS",
-        ts=message.ts if message.ts else func.now(),
-    )
-
-    # 3. DB 저장
+async def ingest_message_and_create_job(
+    db: AsyncSession,
+    *,
+    topic_device_id: str,
+    source_topic: str,
+    raw_payload: dict[str, Any],
+    response_topic: str | None = None,
+) -> int | None:
     try:
-        db.add(new_log)
+        device = await repository.get_device_by_topic_device_id(
+            db, topic_device_id
+        )
+        if not device:
+            logger.error(
+                "[수집 실패]: 미등록 기기 | device_id=%s", topic_device_id
+            )
+            return None
+
+        if "/status/heartbeat" in source_topic:
+            heartbeat = HeartbeatPayload(**raw_payload)
+            await repository.create_status_log(
+                db,
+                device_id=device.id,
+                payload=raw_payload,
+                status_type=STATUS_HEARTBEAT,
+                ts=heartbeat.timestamp or _utc_now(),
+            )
+            await db.commit()
+            logger.info(
+                "[수집 성공] 상태 로그 저장 완료 | device_id=%s topic=%s",
+                device.id,
+                source_topic,
+            )
+            return None
+
+        event_type = _event_type_from_topic(source_topic)
+        if event_type is None:
+            logger.warning("[수집 스킵] 미지원 토픽 | topic=%s", source_topic)
+            return None
+
+        event_payload = EventPayload(**raw_payload)
+        event_log = await repository.create_event_log(
+            db,
+            device_id=device.id,
+            payload=raw_payload,
+            event_type=event_type,
+            ts=event_payload.timestamp or _utc_now(),
+        )
+
+        job = await repository.create_pending_job(
+            db,
+            device_id=device.id,
+            source_event_logs_id=int(event_log.id),
+            request_topic=source_topic,
+            response_topic=response_topic,
+            input_payload={
+                "topic_device_id": topic_device_id,
+                "source_topic": source_topic,
+                "event_type": event_type,
+                "payload": raw_payload,
+            },
+        )
+
         await db.commit()
         logger.info(
-            f"[로그 저장 완료] Device({message.serial_no}) Log Saved. ID: {new_log.id}"
+            "[이벤트 수집 성공] device_id=%s event_log_id=%s job_id=%s topic=%s",
+            device.id,
+            event_log.id,
+            job.id,
+            source_topic,
         )
+        return int(job.id)
+
     except Exception as e:
         await db.rollback()
-        logger.error(f"[DB 에러 발생] 저장 중 오류 발생: {e}")
+        logger.error("[수집 실패] DB 에러 빌생: %s", e)
+        return None
+
+
+async def process_inference_job(
+    job_id: int,
+) -> tuple[str, dict[str, Any]] | None:
+    async with SessionLocal() as db:
+        job = await repository.get_job_by_id(db, job_id)
+        if not job:
+            logger.error("[DB 조회 실패] 존재하지 않는 job_id=%s", job_id)
+            return None
+
+        request_topic = job.request_topic or ""
+        event_type = _event_type_from_topic(request_topic)
+        if event_type is None:
+            await _mark_job_failed(
+                job_id, f"미지원 request_topic: {request_topic}"
+            )
+            return None
+
+        # ai_request_payload = {
+        #     "job_id": int(job.id),
+        #     "device_id": int(job.device_id),
+        #     "request_topic": job.request_topic,
+        #     "input_payload": job.input_payload,
+        #     "source_event_logs_id": job.source_event_logs_id,
+        # }
+        if event_type == EVENT_CONVERSATION:
+            ai_request_payload = await _build_conversation_request_payload(
+                db, job
+            )
+        elif event_type == EVENT_IMG:
+            ai_request_payload = _build_image_request_payload(job)
+        else:
+            await _mark_job_failed(
+                job_id, f"지원하지 않는 event_type: {event_type}"
+            )
+            return None
+
+    try:
+        # 토픽별 고정 경로로 호출
+        if event_type == EVENT_CONVERSATION:
+            ai_response = await request_chat_text_process(ai_request_payload)
+        elif event_type == EVENT_IMG:
+            ai_response = await request_image_describe(ai_request_payload)
+        else:
+            await _mark_job_failed(
+                job_id, f"지원하지 않는 event_type: {event_type}"
+            )
+            return None
+
+    except (
+        AIRequestTimeoutError,
+        AIRequestNetworkError,
+        AIRequestHTTPError,
+        AIRequestInvalidResponseError,
+        ValueError,
+    ) as e:
+        await _mark_job_failed(job_id, f"AI 서버 요청 실패: {e}")
+        return None
+    except Exception as e:
+        await _mark_job_failed(job_id, f"AI 처리 중 에러 발생: {e}")
+        return None
+
+    async with SessionLocal() as db:
+        try:
+            updated = await repository.mark_job_done(
+                db,
+                job_id=job_id,
+                ai_response=ai_response,
+            )
+            if not updated:
+                await db.rollback()
+                logger.error(
+                    "[job 업데이트 실패] DONE 반영 대상 job이 없음 | job_id=%s",
+                    job_id,
+                )
+                return None
+
+            # img 이벤트면 결과 테이블에도 저장
+            if (
+                event_type == EVENT_IMG
+                and updated.source_event_logs_id is not None
+            ):
+                await repository.create_ai_img_result(
+                    db,
+                    device_id=int(updated.device_id),
+                    source_event_log_id=int(updated.source_event_logs_id),
+                    input_payload=updated.input_payload,
+                    ai_response=ai_response,
+                )
+
+            await db.commit()
+
+            if not updated.response_topic:
+                logger.warning(
+                    "[MQTT PUB 스킵] response_topic이 비어 있어 MQTT 결과 발행 불가능 | job_id=%s",
+                    job_id,
+                )
+                return None
+
+            publish_payload = {
+                "job_id": int(updated.id),
+                "status": repository.JOB_DONE,
+                "result": ai_response,
+            }
+            return updated.response_topic, publish_payload
+
+        except Exception as e:
+            await db.rollback()
+            logger.error("[job 업데이트 실패] DONE 반영 중 에러 발생: %s", e)
+            return None
+
+
+async def _mark_job_failed(job_id: int, reason: str) -> None:
+    async with SessionLocal() as db:
+        try:
+            updated = await repository.mark_job_failed(
+                db,
+                job_id=job_id,
+                error_message=reason,
+            )
+            if not updated:
+                await db.rollback()
+                logger.error(
+                    "[상태 반영 실패] FAILED 반영 대상 없음 | job_id=%s",
+                    job_id,
+                )
+                return
+            await db.commit()
+            logger.error("[AI 처리 실패]: job_id=%s reason=%s", job_id, reason)
+        except Exception as e:
+            await db.rollback()
+            logger.error(
+                "[상태 반영 실패] FAILED 반영 중 에러 발생 | job_id=%s error=%s",
+                job_id,
+                e,
+            )
+
+
+def _event_type_from_topic(topic: str) -> str | None:
+    if "/event/img" in topic:
+        return EVENT_IMG
+    if "/event/conversation" in topic:
+        return EVENT_CONVERSATION
+    return None
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+async def _build_conversation_request_payload(
+    db: AsyncSession,
+    job,
+) -> dict[str, Any]:
+    raw = job.input_payload or {}
+    payload = raw.get("payload", {})
+    data = payload.get("data", {})
+
+    device_id = raw.get("topic_device_id") or payload.get("device_id")
+    user_text = data.get("text")
+
+    if not device_id:
+        raise ValueError("conversation payload에 device_id가 없습니다.")
+    if not user_text:
+        raise ValueError(
+            "conversation payload에 user_text(data.text)가 없습니다."
+        )
+
+    recent_jobs = await repository.get_recent_done_conversation_jobs(
+        db,
+        device_id=int(job.device_id),
+        limit=5,
+    )
+
+    history: list[dict[str, str]] = []
+    for old in reversed(recent_jobs):  # 오래된 -> 최신 순으로 전달
+        u_text = _extract_user_text(old.input_payload)
+        a_text = _extract_ai_text(old.ai_response)
+        if u_text and a_text:
+            history.append({"user": u_text, "ai": a_text})
+
+    print(
+        {
+            "device_id": str(device_id),
+            "user_text": str(user_text),
+            "history": history,
+        }
+    )
+
+    return {
+        "device_id": str(device_id),
+        "user_text": str(user_text),
+        "history": history,
+    }
+
+
+def _build_image_request_payload(job) -> dict[str, Any]:
+    raw = job.input_payload or {}
+    payload = raw.get("payload", {})
+    event_data = payload.get("event_data", {})
+
+    device_id = raw.get("topic_device_id") or payload.get("device_id")
+    s3_url = (
+        event_data.get("s3_url")
+        or event_data.get("image_url")
+        or event_data.get("image_key")
+        or payload.get("s3_url")
+    )
+
+    if not device_id:
+        raise ValueError("img payload에 device_id가 없습니다.")
+    if not s3_url:
+        raise ValueError(
+            "img payload에 s3_url(event_data.image_key/s3_url)이 없습니다."
+        )
+
+    return {
+        "device_id": str(device_id),
+        "s3_url": str(s3_url),
+    }
+
+
+def _extract_user_text(input_payload: dict[str, Any] | None) -> str | None:
+    if not input_payload:
+        return None
+    return input_payload.get("payload", {}).get("data", {}).get("text")
+
+
+def _extract_ai_text(ai_response: dict[str, Any] | None) -> str | None:
+    if not ai_response:
+        return None
+    # AI 응답 스키마 차이를 고려해 후보 키 순차 탐색
+    for key in ("ai_text", "ai", "answer", "text", "response"):
+        value = ai_response.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+
+    # 중첩 구조 대응
+    result = ai_response.get("result")
+    if isinstance(result, dict):
+        for key in ("ai_text", "ai", "answer", "text", "response"):
+            value = result.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+
+    return None
