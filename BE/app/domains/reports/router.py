@@ -44,3 +44,19 @@ async def get_report(
     if current_user.device_id is None:
         raise AuthenticationError("Not authorized for this device.")
     return await service.get_report(db, current_user.device_id, date)
+
+
+@router.get("/latest-image", response_model=schema.LatestImageRead)
+async def get_latest_image(
+    date: date | None = None,
+    current_user: User = Depends(get_current_user),
+):
+    """
+    최신 이미지 presigned URL 조회
+    """
+    if current_user.device_id is None:
+        raise AuthenticationError("Not authorized for this device.")
+    return await service.get_latest_image(
+        device_id=current_user.device_id,
+        target_date=date,
+    )

@@ -12,3 +12,9 @@ class ReportRead(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class LatestImageRead(BaseModel):
+    url: str
+    key: str
+    timestamp: str
