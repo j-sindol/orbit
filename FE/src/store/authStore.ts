@@ -2,6 +2,7 @@ import { ASYNC_STORAGE_KEYS } from '@/constants/keys';
 import { resetToLogin } from '@/navigation/rootNavigation';
 import { authApi, childrenApi, usersApi } from '@/services';
 import { useRegistrationStore } from '@/store/registrationStore';
+import { useSSEStore } from '@/store/sseStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
@@ -321,6 +322,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     }
     await useRegistrationStore.getState().resetRegistrationState();
+    useSSEStore.getState().clearTimeline();
     set({
       accessToken: null,
       refreshToken: null,

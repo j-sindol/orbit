@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { navigationRef } from './rootNavigation';
 import type { RootStackParamList } from './types';
 import { MainTabNavigator } from './stacks/MainTabNavigator';
+import { useDeviceStatusSSE } from '@/hooks';
+import type { SSETimelineImagePayload } from '@/services/sse';
 import { 
   LoginScreen, 
   RegisterScreen,
@@ -13,14 +15,29 @@ import {
   PasswordReconfirmScreen,
 } from '@/screens';
 import { ROUTES } from '@/constants';
-import { useAuthStore } from '@/store';
+import { useAuthStore, useSSEStore } from '@/store';
+import { useRegistrationStore } from '@/store/registrationStore';
 
 const Stack = createStackNavigator<RootStackParamList>();
 
 export { resetToLogin } from './rootNavigation';
 
 export function AppNavigator() {
-  const { isAuthenticated, hasHydrated } = useAuthStore();
+  const { isAuthenticated, hasHydrated, accessToken } = useAuthStore();
+  const deviceRegistered = useRegistrationStore((s) => s.deviceRegistered);
+  const prependTimelineEvent = useSSEStore((s) => s.prependTimelineEvent);
+
+  const handleTimelineImage = useCallback((payload: SSETimelineImagePayload) => {
+    const nextEvent = {
+      hour: formatTimelineHour(payload.created_at),
+      text: payload.short_result_text,
+    };
+    prependTimelineEvent(nextEvent);
+  }, [prependTimelineEvent]);
+
+  const sseAccessToken = isAuthenticated && deviceRegistered ? accessToken : null;
+  useDeviceStatusSSE(sseAccessToken, { onTimelineImage: handleTimelineImage });
+
   if (!hasHydrated) {
     return null;
   }
@@ -43,4 +60,14 @@ export function AppNavigator() {
       </Stack.Navigator>
     </NavigationContainer>
   );
+}
+
+function formatTimelineHour(isoDatetime: string): string {
+  const date = new Date(isoDatetime);
+  if (Number.isNaN(date.getTime())) return '';
+  const h = date.getHours();
+  const m = date.getMinutes();
+  const period = h < 12 ? 'AM' : 'PM';
+  const hour12 = h % 12 || 12;
+  return `${period} ${hour12}:${String(m).padStart(2, '0')}`;
 }
