@@ -2,7 +2,7 @@ import { Text } from '@/components/common';
 import { FONTS, SIZES } from '@/constants';
 import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
-import { parseReportSections } from '@/utils/reportParser';
+import { isReportErrorMessage, parseReportSections } from '@/utils/reportParser';
 import {
   cardShadow,
   center,
@@ -43,6 +43,7 @@ export function DailyReportSection({
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const reportSections = useMemo(() => parseReportSections(report ?? ''), [report]);
+  const isReportSuccess = Boolean(report?.trim() && !isReportErrorMessage(report));
 
   const goPrevSlide = () => {
     setCurrentIndex((i) => Math.max(0, i - 1));
@@ -270,6 +271,40 @@ export function DailyReportSection({
           recreateRow: [
             { flexDirection: 'row' as const, alignItems: 'center' as const, gap: scale(6) },
           ],
+          reportFailureContainer: [
+            {
+              backgroundColor: theme.backgroundCard,
+              borderRadius: scale(SIZES.borderRadius.lg),
+              borderWidth: 1,
+              borderColor: theme.cardBorder,
+              minHeight: scale(200),
+              padding: scale(SIZES.spacing.lg),
+              paddingLeft: scale(44),
+              paddingRight: scale(44),
+            },
+          ],
+          reportFailureLines: {
+            position: 'absolute' as const,
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            opacity: 0.08,
+          },
+          reportFailureLine: {
+            height: verticalScale(26),
+            borderBottomWidth: 1,
+            borderBottomColor: theme.textMuted,
+          },
+          reportFailureText: [
+            fontSize(fontScale(SIZES.fontSize.medium)),
+            {
+              fontFamily: FONTS.reportHandwriting,
+              color: theme.textSecondary,
+              textAlign: 'center' as const,
+              zIndex: 10,
+            },
+          ],
         },
         { scale, verticalScale, fontScale }
       ),
@@ -280,7 +315,7 @@ export function DailyReportSection({
     <View style={styles.container}>
       <SectionTitle title="오늘의 탐사 일지" />
 
-      {isFullyRegistered && report && !isLoading && (
+      {isFullyRegistered && isReportSuccess && (
         <View style={styles.imageBlock}>
           {reportImageUrl ? (
             <Image
@@ -321,6 +356,29 @@ export function DailyReportSection({
               </View>
               <Text style={styles.generateButtonText}>탐사 리포트 생성</Text>
             </LinearGradient>
+          </TouchableOpacity>
+        </View>
+      ) : isReportErrorMessage(report) ? (
+        <View style={styles.reportArea}>
+          <View style={[styles.reportFailureContainer, { position: 'relative' as const, overflow: 'hidden' as const }]}>
+            <View style={styles.reportFailureLines}>
+              {[...Array(12)].map((_, i) => (
+                <View key={i} style={styles.reportFailureLine} />
+              ))}
+            </View>
+            <Text style={[styles.reportFailureText, { paddingTop: scale(SIZES.spacing.xl) + scale(28), paddingBottom: scale(SIZES.spacing.xl) }]}>
+              {report}
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={onGenerate}
+            activeOpacity={0.7}
+            style={{ alignSelf: 'flex-end', marginTop: scale(SIZES.spacing.sm) }}
+          >
+            <View style={styles.recreateRow}>
+              <Ionicons name="refresh" size={scale(14)} color={theme.textMuted} />
+              <Text style={styles.recreateText}>리포트 재생성</Text>
+            </View>
           </TouchableOpacity>
         </View>
       ) : isLoading ? (

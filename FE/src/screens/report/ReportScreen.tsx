@@ -10,7 +10,7 @@ import { reportsApi } from '@/services';
 import type { ApiError } from '@/services/api/client';
 import { useAuthStore } from '@/store/authStore';
 import { useRegistrationStore } from '@/store/registrationStore';
-import { parseReportSections } from '@/utils/reportParser';
+import { isReportErrorMessage, parseReportSections } from '@/utils/reportParser';
 import {
   cardShadow,
   center,
@@ -86,7 +86,7 @@ export function ReportScreen() {
   const [reportText, setReportText] = useState<string | null>(null);
   const [reportLoading, setReportLoading] = useState(false);
   const [reportImageUrl, setReportImageUrl] = useState<string | null>(null);
-  const [, setReportNotFound] = useState(false);
+  const [_reportNotFound, setReportNotFound] = useState(false);
 
   const accessToken = useAuthStore((s) => s.accessToken);
   const selectedKey = formatDateKey(selectedDate);
@@ -485,6 +485,43 @@ export function ReportScreen() {
           textAlign: 'center' as const,
         },
       ],
+      reportSimpleCard: [
+        {
+          backgroundColor: theme.backgroundCard,
+          borderRadius: scale(SIZES.borderRadius.lg),
+          borderWidth: 1,
+          borderColor: theme.cardBorder,
+          minHeight: scale(200),
+          padding: scale(SIZES.spacing.lg),
+          paddingLeft: scale(44),
+          paddingRight: scale(44),
+          marginBottom: scale(SIZES.spacing.xl),
+          position: 'relative' as const,
+          overflow: 'hidden' as const,
+        },
+      ],
+      reportSimpleCardLines: {
+        position: 'absolute' as const,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        opacity: 0.08,
+      },
+      reportSimpleCardLine: {
+        height: verticalScale(26),
+        borderBottomWidth: 1,
+        borderBottomColor: theme.textMuted,
+      },
+      reportSimpleCardText: [
+        fontSize(fontScale(SIZES.fontSize.medium)),
+        {
+          fontFamily: FONTS.reportHandwriting,
+          color: theme.textSecondary,
+          textAlign: 'center' as const,
+          zIndex: 10,
+        },
+      ],
       timelineSectionWrapper: [
         mb(scale(SIZES.spacing.lg)),
         { marginTop: verticalScale(SIZES.spacing.xl) },
@@ -598,6 +635,8 @@ export function ReportScreen() {
   );
 
   const todayKey = formatDateKey(new Date());
+  const isSelectedToday = selectedKey === todayKey;
+  const hasValidReport = Boolean(reportText?.trim() && !isReportErrorMessage(reportText));
 
   const handleSelectDate = (date: Date) => {
     setSelectedDate(date);
@@ -897,7 +936,7 @@ export function ReportScreen() {
           title={`${format(selectedDate, 'M월 d일', { locale: ko })}의 탐사일지`}
         />
 
-        {isFullyRegistered && reportText && (
+        {isFullyRegistered && hasValidReport && (
           <View style={styles.imageBlock}>
             {reportImageUrl ? (
               <Image
@@ -932,8 +971,7 @@ export function ReportScreen() {
               <Text style={styles.reportEmptyText}>불러오는 중...</Text>
             </View>
           </View>
-        ) : reportText ? (
-          reportSections.length > 0 ? (
+        ) : hasValidReport && reportSections.length > 0 ? (
             <View style={styles.reportSliderWrapper}>
               <View style={styles.reportSlideContainer}>
                 {(() => {
@@ -1030,7 +1068,7 @@ export function ReportScreen() {
                 />
               </TouchableOpacity>
             </View>
-          ) : (
+          ) : hasValidReport && reportSections.length === 0 ? (
             <View style={styles.reportEmpty}>
               <View style={styles.reportCardLines}>
                 {[...Array(12)].map((_, i) => (
@@ -1047,25 +1085,29 @@ export function ReportScreen() {
                 </Text>
               </View>
             </View>
-          )
-        ) : (
-          <View style={styles.reportEmpty}>
-            <View style={styles.reportCardLines}>
-              {[...Array(12)].map((_, i) => (
-                <View key={i} style={styles.reportCardLine} />
-              ))}
-            </View>
-            <View style={styles.reportCardDecorationIcon}>
-              <Ionicons name="planet" size={scale(28)} color={theme.textMuted} />
-            </View>
-            <View style={styles.reportEmptyInner}>
-              <Ionicons name="document-text-outline" size={scale(48)} color={theme.textMuted} style={styles.reportEmptyIcon} />
-              <Text style={styles.reportEmptyText}>
-                리포트 생성에 실패했어요.{'\n'}다시 생성해보세요.
+          ) : isSelectedToday ? (
+            <View style={styles.reportSimpleCard}>
+              <View style={styles.reportSimpleCardLines}>
+                {[...Array(12)].map((_, i) => (
+                  <View key={i} style={styles.reportSimpleCardLine} />
+                ))}
+              </View>
+              <Text style={[styles.reportSimpleCardText, { paddingVertical: scale(SIZES.spacing.xl) }]}>
+                오늘 리포트를 불러올 수 없어요.{'\n'}홈에서 탐사 리포트를 생성해보세요.
               </Text>
             </View>
-          </View>
-        )}
+          ) : (
+            <View style={styles.reportSimpleCard}>
+              <View style={styles.reportSimpleCardLines}>
+                {[...Array(12)].map((_, i) => (
+                  <View key={i} style={styles.reportSimpleCardLine} />
+                ))}
+              </View>
+              <Text style={[styles.reportSimpleCardText, { paddingVertical: scale(SIZES.spacing.xl) }]}>
+                해당 날짜에 리포트가 없습니다.
+              </Text>
+            </View>
+          )}
 
         <View style={styles.timelineSectionWrapper}>
           <TimelineSection
