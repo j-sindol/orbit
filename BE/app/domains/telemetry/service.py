@@ -173,12 +173,6 @@ async def process_inference_job(
 
     try:
         # 토픽별 고정 경로로 호출
-        print(
-            {
-                "event_type": event_type,
-                "ai_request_payload": ai_request_payload,
-            }
-        )
         if event_type == EVENT_CONVERSATION:
             ai_response = await request_chat_text_process(ai_request_payload)
         elif event_type == EVENT_IMG:
@@ -318,14 +312,6 @@ async def _build_conversation_request_payload(
         a_text = _extract_ai_text(old.ai_response)
         if u_text and a_text:
             history.append({"user": u_text, "ai": a_text})
-
-    print(
-        {
-            "device_id": str(device_id),
-            "user_text": str(user_text),
-            "history": history,
-        }
-    )
 
     return {
         "device_id": str(device_id),

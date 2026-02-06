@@ -1,12 +1,10 @@
 import { ROUTES, SIZES } from '@/constants';
 import { useTheme } from '@/context/ThemeContext';
 import { formatDateKey, getMockReports } from '@/data/mockReports';
-import { useDeviceStatusSSE } from '@/hooks/index';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { reportsApi } from '@/services';
-import type { SSETimelineImagePayload } from '@/services/sse';
-import { useAuthStore } from '@/store';
+import { useAuthStore, useSSEStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { useTodayReportStore } from '@/store/todayReportStore';
 import { createResponsiveStyles, flex1, px } from '@/utils/styles';
@@ -22,7 +20,7 @@ import { HomeHeader } from './components/HomeHeader';
 import { RegistrationButtons } from './components/RegistrationButtons';
 import { RegistrationProgress } from './components/RegistrationProgress';
 import { ServiceGuideCard } from './components/ServiceGuideCard';
-import { TimelineSection, type TimelineEvent } from './components/TimeLineSection';
+import { TimelineSection } from './components/TimeLineSection';
 
 
 interface HomeScreenProps {
@@ -39,14 +37,14 @@ export function HomeScreen({
   onProfileRegister,
 }: HomeScreenProps) {
 
-  const { nickname: storedNickname, refreshTokens, accessToken } = useAuthStore();
+  const { nickname: storedNickname, refreshTokens, accessToken, tokenIssuedAt, expiresIn } = useAuthStore();
   const navigation = useNavigation<HomeScreenNavigationProp>();
   const insets = useSafeAreaInsets();
   const topInset = insets.top || (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0);
   const { scale, verticalScale, fontScale } = useResponsive();
   const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState, syncDeviceRegisteredFromServer, syncChildProfileFromServer } = useRegistrationStore();
   const [dailyReport, setDailyReport] = useState<string | null>(null);
-  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
+  const timelineEvents = useSSEStore((s) => s.timelineEvents);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [dailyReportImageUrl, setDailyReportImageUrl] = useState<string | null>(null);
   const reportToShow = dailyReport;
@@ -55,25 +53,23 @@ export function HomeScreen({
   const todayReportFetchedRef = useRef(false);
   const setTodayReport = useTodayReportStore((s) => s.setTodayReport);
 
-  const handleTimelineImage = useCallback((payload: SSETimelineImagePayload) => {
-    const nextEvent: TimelineEvent = {
-      hour: formatTimelineHour(payload.created_at),
-      text: payload.short_result_text,
-    };
-    setTimelineEvents((prev) => [nextEvent, ...prev]);
-  }, []);
-
-  useDeviceStatusSSE(accessToken, { onTimelineImage: handleTimelineImage });
-
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
       async function run() {
         initializeRegistrationState();
-        const refreshed = await refreshTokens();
-        if (cancelled) return;
-        if (!refreshed) return;
-        const token = useAuthStore.getState().accessToken;
+        let token = accessToken;
+        const needsRefresh =
+          tokenIssuedAt != null &&
+          expiresIn != null &&
+          Date.now() >= tokenIssuedAt + Math.max(expiresIn - 60, 0) * 1000;
+
+        if (!token || needsRefresh) {
+          const refreshed = await refreshTokens();
+          if (cancelled) return;
+          if (!refreshed) return;
+          token = useAuthStore.getState().accessToken;
+        }
         if (token) {
           await syncDeviceRegisteredFromServer(token);
           await syncChildProfileFromServer(token);
@@ -110,7 +106,7 @@ export function HomeScreen({
       return () => {
         cancelled = true;
       };
-    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, syncChildProfileFromServer, refreshTokens, setTodayReport])
+    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, syncChildProfileFromServer, refreshTokens, setTodayReport, accessToken, tokenIssuedAt, expiresIn])
   );
 
   const styles = createResponsiveStyles(
@@ -216,14 +212,4 @@ export function HomeScreen({
       </ScrollView>
     </View>
   );
-}
-
-function formatTimelineHour(isoDatetime: string): string {
-  const date = new Date(isoDatetime);
-  if (Number.isNaN(date.getTime())) return '';
-  const h = date.getHours();
-  const m = date.getMinutes();
-  const period = h < 12 ? 'AM' : 'PM';
-  const hour12 = h % 12 || 12;
-  return `${period} ${hour12}:${String(m).padStart(2, '0')}`;
 }
