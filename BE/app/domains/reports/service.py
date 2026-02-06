@@ -140,15 +140,15 @@ def _parse_timestamp_from_key(key: str) -> datetime | None:
     if raw.isdigit():
         value = int(raw)
         if value >= 10**12:
-            return datetime.fromtimestamp(value / 1000, tz=timezone.utc)
+            return datetime.fromtimestamp(value / 1000, tz=KST)
         if value >= 10**9:
-            return datetime.fromtimestamp(value, tz=timezone.utc)
+            return datetime.fromtimestamp(value, tz=KST)
 
     try:
         iso = raw.replace("Z", "+00:00")
         ts = datetime.fromisoformat(iso)
         if ts.tzinfo is None:
-            ts = ts.replace(tzinfo=timezone.utc)
+            ts = ts.replace(tzinfo=KST)
         return ts
     except ValueError:
         pass
@@ -160,9 +160,8 @@ def _parse_timestamp_from_key(key: str) -> datetime | None:
 
     date_part, time_part = m.group(1), m.group(2)
     try:
-        return datetime.strptime(f"{date_part}{time_part}", "%Y%m%d%H%M%S").replace(
-            tzinfo=timezone.utc
-        )
+        dt = datetime.strptime(f"{date_part}{time_part}", "%Y%m%d%H%M%S")
+        return dt.replace(tzinfo=KST)
     except ValueError:
         return None
 
@@ -186,8 +185,7 @@ def _find_latest_object_key(
             if not ts:
                 continue
             if target_date:
-                local_date = ts.astimezone(KST).date()
-                if local_date != target_date:
+                if ts.date() != target_date:
                     continue
             if best_ts is None or ts > best_ts:
                 best_key = key
