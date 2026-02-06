@@ -119,11 +119,10 @@ class LLMHandler:
             "\U0001f3fb-\U0001f3ff"  # skin tone
             "\u200d\ufe0f"  # ZWJ, VS16
             "*"
-            "\n"
             "]+",
             flags=re.UNICODE,
         )
-        cleaned = emoji_re.sub("", text)
+        cleaned = emoji_re.sub("", text).replace("\n", " ")
         return cleaned
 
     async def generate_response(
@@ -141,12 +140,6 @@ class LLMHandler:
         ] = "default",
     ) -> str:
         """Generate a single response text."""
-
-        if self.model is None or not self.model_name:
-            test_text = "테스트: 코코의 대답 (LLM 결과)"
-            if request_kind == "report":
-                return test_text.replace("*", "")
-            return self.strip_emojis(test_text)
 
         resolved_system_instruction = self._resolve_system_instruction(
             system_instruction
