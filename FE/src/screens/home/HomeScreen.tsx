@@ -1,6 +1,6 @@
 import { ROUTES, SIZES } from '@/constants';
 import { useTheme } from '@/context/ThemeContext';
-import { formatDateKey, getMockReports } from '@/data/mockReports';
+import { formatDateKey } from '@/data/mockReports';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { reportsApi } from '@/services';
@@ -20,7 +20,7 @@ import { HomeHeader } from './components/HomeHeader';
 import { RegistrationButtons } from './components/RegistrationButtons';
 import { RegistrationProgress } from './components/RegistrationProgress';
 import { ServiceGuideCard } from './components/ServiceGuideCard';
-import { TimelineSection } from './components/TimeLineSection';
+import { TIMELINE_MAX_SCROLL_HEIGHT, TimelineSection } from './components/TimeLineSection';
 
 
 interface HomeScreenProps {
@@ -162,11 +162,7 @@ export function HomeScreen({
     }
   };
 
-  const fallbackEvents = reportToShow
-    ? getMockReports()[formatDateKey(new Date())]?.timelineEvents ?? []
-    : [];
-  const timelineEventsToShow =
-    timelineEvents.length > 0 ? timelineEvents : fallbackEvents;
+  const timelineEventsToShow = timelineEvents;
 
   return (
     <View style={[styles.container, { paddingTop: topInset, paddingLeft: insets.left, paddingRight: insets.right}]}>
@@ -208,6 +204,7 @@ export function HomeScreen({
         <TimelineSection
           isFullyRegistered={isFullyRegistered}
           events={timelineEventsToShow}
+          maxScrollHeight={TIMELINE_MAX_SCROLL_HEIGHT}
         />
       </ScrollView>
     </View>

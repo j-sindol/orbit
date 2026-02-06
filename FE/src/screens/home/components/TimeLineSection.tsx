@@ -15,8 +15,11 @@ import {
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SectionTitle } from './SectionTitle';
+
+/** 홈 타임라인 섹션 내부 스크롤 최대 높이(px). 이 높이 초과 시 섹션 안에서만 스크롤 */
+export const TIMELINE_MAX_SCROLL_HEIGHT = 520;
 
 export interface TimelineEvent {
   hour: string;
@@ -29,12 +32,15 @@ interface TimelineSectionProps {
   events?: TimelineEvent[];
   /** 기준 시간 캡션 표시 여부. 홈: true(오늘 기준 몇 개 생겼는지), 리포트 탭: false(이미 지난 일) */
   showTimeCaption?: boolean;
+  /** 지정 시 이벤트 목록을 이 높이로 제한하고 내부 스크롤 사용(홈에서 50개 쌓일 때) */
+  maxScrollHeight?: number;
 }
 
 export function TimelineSection({
   isFullyRegistered,
   events,
   showTimeCaption = true,
+  maxScrollHeight,
 }: TimelineSectionProps) {
   const { scale, verticalScale, fontScale } = useResponsive();
   const { theme } = useTheme();
@@ -151,16 +157,36 @@ export function TimelineSection({
           <Ionicons name="lock-closed" size={scale(24)} color={theme.textSecondary} />
         </View>
       ) : hasEvents ? (
-        events.map((evt, index) => (
-          <View key={`${evt.hour}-${index}`} style={styles.timelineCard}>
-            <View style={styles.timelineCardContent}>
-              <View style={styles.timelineTextContainer}>
-                <Text style={styles.timelineEventTime}>{evt.hour}</Text>
-                <Text style={styles.timelineEventText}>{evt.text}</Text>
+        maxScrollHeight != null && maxScrollHeight > 0 ? (
+          <ScrollView
+            style={{ maxHeight: maxScrollHeight }}
+            contentContainerStyle={{ paddingBottom: scale(SIZES.spacing.md) }}
+            showsVerticalScrollIndicator
+            nestedScrollEnabled
+          >
+            {events.map((evt, index) => (
+              <View key={`${evt.hour}-${index}`} style={styles.timelineCard}>
+                <View style={styles.timelineCardContent}>
+                  <View style={styles.timelineTextContainer}>
+                    <Text style={styles.timelineEventTime}>{evt.hour}</Text>
+                    <Text style={styles.timelineEventText}>{evt.text}</Text>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        ) : (
+          events.map((evt, index) => (
+            <View key={`${evt.hour}-${index}`} style={styles.timelineCard}>
+              <View style={styles.timelineCardContent}>
+                <View style={styles.timelineTextContainer}>
+                  <Text style={styles.timelineEventTime}>{evt.hour}</Text>
+                  <Text style={styles.timelineEventText}>{evt.text}</Text>
+                </View>
               </View>
             </View>
-          </View>
-        ))
+          ))
+        )
       ) : (
         <View style={styles.emptyTimeline}>
           <Ionicons name="calendar-outline" size={scale(60)} color={theme.textMuted} style={{ opacity: 0.2, marginBottom: scale(12) }} />

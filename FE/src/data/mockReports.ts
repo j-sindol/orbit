@@ -6,7 +6,6 @@ export function formatDateKey(date: Date): string {
 
 export interface ReportData {
   report: string;
-  timelineEvents: { hour: string; text: string }[];
 }
 
 const TODAY_REPORT = `[오늘의 한 줄 요약]
@@ -32,22 +31,12 @@ const TODAY_REPORT = `[오늘의 한 줄 요약]
 - 아이가 좋아하는 공룡, 보물, 해적 등의 주제로 함께 책을 읽거나 놀이를 해보는 것도 좋은 방법입니다.
 - 아이가 두려움을 느꼈던 상황에 대해 이야기를 나누며, 아이의 감정을 이해하고 지지해주세요.`;
 
-/** 리포트가 있을 때 타임라인 목업 (BE에 타임라인 API 없음) */
-export const DEFAULT_TIMELINE_EVENTS = [
-  { hour: '4시', text: '철수가 조용해졌어요. 아마도 낮잠을 자나봐요.' },
-  { hour: '3시', text: '오르비가 주행모드에서 대기 모드로 전환했어요' },
-  { hour: '2시', text: '철수가 크게 웃었어요. 로봇이 다가오는게 재밌다고 했어요.' },
-  { hour: '1시', text: '철수가 로봇을 불렀어요.' },
-  { hour: '12시', text: '오르비가 철수와 함께 하루를 시작했어요!' },
-];
-
-/** 홈·리포트 탭 공용. 당일 리포트와 타임라인. (리포트 탭 내용과 완전 일치) */
+/** 홈·리포트 탭 공용. 당일 리포트 목업. */
 export function getMockReports(): Record<string, ReportData> {
   const todayKey = formatDateKey(new Date());
   return {
     [todayKey]: {
       report: TODAY_REPORT,
-      timelineEvents: DEFAULT_TIMELINE_EVENTS,
     },
   };
 }
