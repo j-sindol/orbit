@@ -242,7 +242,7 @@ async def get_latest_image(
         expires=expires,
     )
 
-    print(url=url, key=key, timestamp=ts.astimezone(KST).isoformat())
+    print(f"url={url}, key={key}, timestamp={ts.astimezone(KST).isoformat()}")
 
     return schema.LatestImageRead(
         url=url,
