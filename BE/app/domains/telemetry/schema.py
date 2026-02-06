@@ -22,3 +22,16 @@ class EventPayload(MQTTBasePayload):
     event_data: dict[str, Any] | None = None
     context_id: str | None = None
     data: dict[str, Any] | None = None
+
+
+class ImageEventPayload(MQTTBasePayload):
+    bucket: str
+    image_key: str
+    device_id: str
+    timestamp: datetime | None = None
+    image_key: str | None = None
+    bucket: str | None = None
+
+
+class ImageEventPayload(MQTTBasePayload):
+    image_key: str | None = None

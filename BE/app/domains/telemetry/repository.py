@@ -114,6 +114,42 @@ async def create_ai_img_result(
     return result
 
 
+async def create_ai_img_result_initial(
+    db: AsyncSession,
+    *,
+    device_id: int,
+    source_event_log_id: int,
+    input_payload: dict[str, Any],
+) -> AiImgResult:
+    result = AiImgResult(
+        device_id=device_id,
+        source_event_log_id=source_event_log_id,
+        input_payload=input_payload,
+        ai_response=None,
+    )
+    db.add(result)
+    await db.flush()
+    return result
+
+
+async def update_ai_img_result_response(
+    db: AsyncSession,
+    *,
+    source_event_log_id: int,
+    ai_response: dict[str, Any],
+) -> AiImgResult | None:
+    stmt = select(AiImgResult).where(
+        AiImgResult.source_event_log_id == source_event_log_id
+    )
+    result = await db.execute(stmt)
+    row = result.scalar_one_or_none()
+    if not row:
+        return None
+    row.ai_response = ai_response
+    await db.flush()
+    return row
+
+
 async def get_job_by_id(
     db: AsyncSession, job_id: int
 ) -> AiInferenceJob | None:
