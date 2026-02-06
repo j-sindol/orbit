@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, AsyncGenerator
 
 from fastapi import Request
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db.session import SessionLocal
 # 모델 경로 달라질 예정 > 실제 AI 분석 결과 저장되는 모델로 변경 필요
 from app.domains.telemetry.model import AiImgResult
 
@@ -16,13 +19,18 @@ from app.domains.sse.schema import MockImageCreateRequest
 
 # SSE 이벤트 종류
 SSE_EVENT_TIMELINE_IMAGE = "IMAGE"
+SSE_EVENT_DEVICE_STATUS = "DEVICE_STATUS"
+VALID_DRIVE_STATES = {"TRACKING", "HOLD_DECAY", "STOP"}
 
 # SSE 설정
 SSE_HEARTBEAT_SECONDS = 15
 SSE_QUEUE_MAXSIZE = 1000
+SSE_IMAGE_MINUTE = 1
 
 # 연결된 클라이언트 관리 (device_id 기준)
 connection_registry: dict[int, set[asyncio.Queue[dict[str, Any]]]] = {}
+timeline_last_sent: dict[int, int] = {}
+timeline_task_registry: dict[int, asyncio.Task[None]] = {}
 connection_registry_lock = asyncio.Lock()  # 데이터 일관성을 위해 락 사용
 
 
@@ -69,6 +77,7 @@ async def sse_event_generator(
     device_id: int,
     queue: asyncio.Queue[dict[str, Any]],
 ) -> AsyncGenerator[str, None]:
+    await _ensure_timeline_task(device_id)
     try:
         while True:
             if await request.is_disconnected():
@@ -86,11 +95,83 @@ async def sse_event_generator(
                 yield ": heartbeat\n\n"
     finally:
         await unregister_connection(device_id, queue)
+        await _stop_timeline_task_if_unused(device_id)
 
 
 def encode_sse(*, event: str, data: dict[str, Any]) -> str:
     encoded = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
     return f"event: {event}\ndata: {encoded}\n\n"
+
+
+async def _periodic_timeline_sender(device_id: int) -> None:
+    while True:
+        async with SessionLocal() as db:
+            try:
+                await notify_latest_timeline_image(db, device_id=device_id)
+            except Exception:
+                pass
+        await asyncio.sleep(SSE_IMAGE_MINUTE * 60)
+
+
+async def _ensure_timeline_task(device_id: int) -> None:
+    async with connection_registry_lock:
+        if device_id in timeline_task_registry:
+            return
+        timeline_task_registry[device_id] = asyncio.create_task(
+            _periodic_timeline_sender(device_id)
+        )
+
+
+async def _stop_timeline_task_if_unused(device_id: int) -> None:
+    task: asyncio.Task[None] | None = None
+    async with connection_registry_lock:
+        if connection_registry.get(device_id):
+            return
+        task = timeline_task_registry.pop(device_id, None)
+    if task:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
+def build_device_status_payload(
+    payload: dict[str, Any],
+    *,
+    invalid_as_stop: bool = False,
+) -> dict[str, Any] | None:
+    raw_value = payload.get("drive_state")
+    if not isinstance(raw_value, str):
+        return None
+
+    normalized = raw_value.strip().upper()
+    if normalized not in VALID_DRIVE_STATES:
+        if not invalid_as_stop:
+            return None
+        normalized = "STOP"
+
+    return {"drive_state": normalized}
+
+
+async def notify_device_status(
+    *,
+    device_id: int,
+    payload: dict[str, Any],
+    invalid_as_stop: bool = False,
+) -> bool:
+    data = build_device_status_payload(
+        payload,
+        invalid_as_stop=invalid_as_stop,
+    )
+    if not data:
+        return False
+
+    # TODO: 실제 브로드캐스트 로직을 telemetry 쪽에서 호출하도록 옮길 예정
+    await notify_device(
+        device_id,
+        event=SSE_EVENT_DEVICE_STATUS,
+        data=data,
+    )
+    return True
 
 
 # 실제 데이터 들어오면 지울 코드 GGUGGU
@@ -153,3 +234,36 @@ async def notify_timeline_image(
         data=data,
     )
     return True
+
+
+async def notify_latest_timeline_image(
+    db: AsyncSession,
+    *,
+    device_id: int,
+) -> bool:
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=SSE_IMAGE_MINUTE)
+    stmt = (
+        select(AiImgResult)
+        .where(
+            AiImgResult.device_id == device_id,
+            AiImgResult.created_at >= cutoff,
+        )
+        .order_by(AiImgResult.created_at.desc(), AiImgResult.id.desc())
+        .limit(1)
+    )
+    result = await db.execute(stmt)
+    row = result.scalar_one_or_none()
+    if not row:
+        return False
+
+    last_sent_id = timeline_last_sent.get(device_id)
+    if last_sent_id is not None and int(row.id) <= last_sent_id:
+        return False
+
+    notified = await notify_timeline_image(
+        device_id=device_id,
+        result=row,
+    )
+    if notified:
+        timeline_last_sent[device_id] = int(row.id)
+    return notified
