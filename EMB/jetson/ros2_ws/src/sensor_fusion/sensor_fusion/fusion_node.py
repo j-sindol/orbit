@@ -79,76 +79,73 @@ class FusionNode(Node):
             qos_profile=qos_profile
         )
 
+        self.locked_target_id = None
+        
+
     def fusion_callback(self, vision_msg, scan_msg):
         # 1. 라이다 클러스터 추출
         clusters = FusionUtils.extract_clusters(
             scan_msg, 
             self.dist_threshold, 
-            self.min_cluster_size,
+            self.min_cluster_size
         )
         
         v_data = vision_msg.data
         current_time = self.get_clock().now()
         target_msg = TargetObject()
         
-        if v_data and len(v_data) > 0: # 현재 카메라 안에 객체가 존재
-            try:
-                # 가장 낮은 ID를 가진 객체의 인덱스(target_idx) 찾기
-                ids = [v_data[i] for i in range(0, len(v_data), 5)]
-                min_id_index = ids.index(min(ids))
-                target_idx = min_id_index * 5  # 실제 v_data 내의 시작 인덱스
-                
-                # target_idx = 0
-                # Cosine Similarity를 계산해서 구한 객체
-                obj_id = v_data[target_idx]
-                cx = (v_data[target_idx+1] + v_data[target_idx+3]) / 2.0
-                
-                # 비전 각도 계산
-                cam_angle = FusionUtils.pixel_to_angle(
-                    cx, 
-                    self.img_width, 
-                    self.camera_fov,
-                )
+        # [로직 1] 비전 데이터가 있고, 6개씩 묶음일 때
+        if v_data and len(v_data) >= 6:
+            ids = [v_data[i] for i in range(0, len(v_data), 6)]
+            similarities = [v_data[i+5] for i in range(0, len(v_data), 6)]
 
-                best_match = None
-                min_diff = float('inf')
-                final_angle = 0.0
-                
-                # 2. 라이다 클러스터와 매칭 (가장 가까운 각도 찾기)
-                for cluster in clusters:
-                    # 라이다 기준(뒤=0)을 카메라 기준(앞=0)으로 변환 및 정규화
-                    raw_angle = cluster['angle']
-                    corrected_angle = self.normalize_angle(raw_angle - math.pi)
+            # [수정] 현재 감지된 객체 중 유사도가 가장 높은 타겟 찾기 (Re-Identification)
+            best_sim_val = max(similarities) if similarities else 0.0
+            best_sim_idx = similarities.index(best_sim_val) if similarities else -1
 
-                    diff = abs(cam_angle - corrected_angle)
+            # [수정] 1. 타겟이 아예 없거나, 2. 기존 타겟보다 유사도가 높은 대상이 나타나면 타겟 갱신
+            # 임계값 0.4를 넘는 대상이 있다면 그놈을 주인공으로 삼음
+            if best_sim_val >= 0.4:
+                new_target_id = ids[best_sim_idx]
+                if self.locked_target_id != new_target_id:
+                    self.get_logger().info(f"🔄 타겟 ID 변경: {self.locked_target_id} -> {new_target_id} (유사도: {best_sim_val:.2f})")
+                    self.locked_target_id = new_target_id
+
+            # 내 타겟(방금 업데이트된 타겟 포함)이 화면에 있는가?
+            if self.locked_target_id is not None and self.locked_target_id in ids:
+                idx = ids.index(self.locked_target_id)
+                
+                # [로직 2] 유사도 확인
+                if similarities[idx] >= 0.4:
+                    # 유사도 높음 -> 정상 매칭 진행
+                    target_idx = idx * 6
+                    cx = (v_data[target_idx+1] + v_data[target_idx+3]) / 2.0
+                    cam_angle = FusionUtils.pixel_to_angle(cx, self.img_width, self.camera_fov)
+
+                    best_match = None
+                    min_diff = float('inf')
+                    for cluster in clusters:
+                        corrected_angle = self.normalize_angle(cluster['angle'] - math.pi)
+                        diff = abs(cam_angle - corrected_angle)
+                        if diff < self.match_threshold and diff < min_diff:
+                            min_diff = diff
+                            best_match = cluster
                     
-                    if diff < self.match_threshold and diff < min_diff:
-                        min_diff = diff
-                        best_match = cluster
-                        final_angle = corrected_angle
-                
-                # 3. 결과 발행
-                if best_match:
-                    target_msg.distance = float(best_match['dist'])
-                    target_msg.angle_deg = -final_angle
-                    target_msg.detected = 1.0
-                    self.get_logger().info(f"🎯 ID {int(obj_id)} 매칭 성공: {target_msg.distance:.2f}m")
+                    if best_match:
+                        target_msg.distance = float(best_match['dist'])
+                        target_msg.angle_deg = -self.normalize_angle(best_match['angle'] - math.pi)
+                        target_msg.detected = 1.0
+                        p_count = len(best_match.get('points', []))
+                        self.update_last_target(target_msg.angle_deg, target_msg.distance, p_count, current_time)
+                        self.target_pub.publish(target_msg)
+                        return # 매칭 성공 시 종료
                 else:
-                    target_msg.distance = 0.0
-                    target_msg.angle_deg = cam_angle
-                    target_msg.detected = 0.0
-                    self.get_logger().warn(f"⚠️ ID {int(obj_id)} 매칭 실패: 차이 {math.degrees(min_diff):.1f}도")
+                    self.get_logger().warn(f"🚫 유사도 낮음({similarities[idx]:.2f}): 주인 아님")
 
-                self.target_pub.publish(target_msg)
-            
-            except (ValueError, IndexError) as e:
-                self.handle_continuity_tracking(clusters, target_msg, current_time)
-        
-        else: # 객체를 놓침
-            self.handle_continuity_tracking(clusters, target_msg, current_time)
+        # [로직 3] 위에서 return 안 되면 실행
+        self.handle_continuity_tracking(clusters, target_msg, current_time)
 
     def handle_continuity_tracking(self, clusters, target_msg, current_time):
-        """라이다 데이터를 활용해 소실된 타겟의 Angle과 Distance를 추적"""
         time_diff = (current_time - self.last_target_info['time']).nanoseconds / 1e9
         
         if self.ever_detected and time_diff <= self.timeout_sec:
@@ -158,36 +155,29 @@ class FusionNode(Node):
             for cluster in clusters:
                 c_angle = self.normalize_angle(cluster['angle'] - math.pi)
                 c_dist = cluster['dist']
-                
-                angle_diff = abs(c_angle - self.last_target_info['angle']) # 라이더 밖의 cluster들과 angle, dist 차이를 통해 같은 객체인지 판단
+                angle_diff = abs(c_angle - self.last_target_info['angle'])
                 dist_diff = abs(c_dist - self.last_target_info['dist'])
 
-                # 연속성 임계값 검증
                 if angle_diff < self.get_parameter('continuity_angle_thresh').value and \
                    (self.last_target_info['dist'] == 0.0 or dist_diff < self.get_parameter('continuity_dist_thresh').value):
                     
-                    score = angle_diff + dist_diff # diff가 가장 작은 cluster 검출 -> 카메라로 검출했던 객체와 동일한 것으로 가정
+                    score = angle_diff + dist_diff
                     if score < min_score:
                         min_score = score
-                        best_cont_match = {'angle': c_angle, 'dist': c_dist, 'count': len(cluster['points'])}
+                        # [가장 중요한 수정 지점] 여기서 'points'를 직접 len() 하면 터짐!
+                        p_count = len(cluster.get('points', []))
+                        best_cont_match = {'angle': c_angle, 'dist': c_dist, 'count': p_count}
 
             if best_cont_match:
-                # 라이다 클러스터로 연속 추적 성공
                 target_msg.angle_deg = best_cont_match['angle']
                 target_msg.distance = float(best_cont_match['dist'])
+                target_msg.detected = 1.0 # 추적 유지를 위해 1.0 권장
                 self.update_last_target(best_cont_match['angle'], best_cont_match['dist'], best_cont_match['count'], current_time)
             else:
-                # 클러스터도 놓침: 마지막 각도/거리 고정 유지
-                target_msg.angle_deg = self.last_target_info['angle']
-                target_msg.distance = self.last_target_info['dist']
+                target_msg.detected = 0.0
         else:
-            # 타임아웃 혹은 초기 상태 -> 모든 값 0.0
-            target_msg.angle_deg = 0.0
-            target_msg.distance = 0.0
-            self.last_target_info['angle'] = 0.0
-            self.last_target_info['dist'] = 0.0
+            target_msg.detected = 0.0
 
-        target_msg.detected = 0.0
         self.target_pub.publish(target_msg)
 
     def update_last_target(self, angle, dist, count, time):

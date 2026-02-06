@@ -20,6 +20,6 @@
     sync_slop: 0.1            # 비전 데이터와 라이다 데이터 간의 최대 허용 시간차 (단위: Second)
                               # 하드웨어 성능이나 네트워크 지연에 따라 0.05~0.2 사이에서 조절
 
-    lost_timeout_sec: 0.5
+    lost_timeout_sec: 0.7        # 0.5
     continuity_dist_thresh: 0.3    # 30cm 이상 급격히 변하면 타겟 아님
     continuity_angle_thresh: 0.15  # 8.6도 이상 급격히 변하면 타겟 아님

@@ -38,6 +38,14 @@ def generate_launch_description():
             emulate_tty=True
         ),
 
+        # 시각화 노드
+        Node(
+            package='tracking_vision',
+            executable='visualizer_node',
+            name='visualizer_node',
+            output='screen'
+        ),
+
         # === [2. LiDAR SYSTEM] ===
         # 드라이버, TF 보정, 필터링, 클러스터링을 순차적으로 배치
 
@@ -108,6 +116,6 @@ def generate_launch_description():
             output='screen',
             emulate_tty=True,
             parameters=[capture_config],
-        )
+        ),
 
     ])
