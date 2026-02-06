@@ -117,26 +117,15 @@ def _build_timeline_text(
     lines: List[str] = []
     for item in selected:
         kind = item.get("kind")
-        dt = item.get("dt")
-        dt_str = dt.isoformat() if dt is not None else ""
 
         if kind == "chat":
             user = item.get("user", "")
             ai = item.get("ai", "")
-            if dt_str:
-                lines.append(f"[{dt_str}] 아이: {user}")
-            else:
-                lines.append(f"아이: {user}")
-            if dt_str:
-                lines.append(f"[{dt_str}] AI: {ai}")
-            else:
-                lines.append(f"AI: {ai}")
+            lines.append(f"아이: {user}")
+            lines.append(f"AI: {ai}")
         elif kind == "image_caption":
             full_text = item.get("full_text", "")
-            if dt_str:
-                lines.append(f"[{dt_str}] 이미지: {full_text}")
-            else:
-                lines.append(f"이미지: {full_text}")
+            lines.append(f"이미지: {full_text}")
 
     text = "\n".join(lines).strip()
     if len(text) <= max_chars:
