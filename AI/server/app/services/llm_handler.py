@@ -116,12 +116,14 @@ class LLMHandler:
             "\U0001fa70-\U0001faff"  # symbols and pictographs extended-A
             "\U00002600-\U000026ff"  # misc symbols
             "\U00002700-\U000027bf"  # dingbats
+            "\U0001f3fb-\U0001f3ff"  # skin tone
+            "\u200d\ufe0f"  # ZWJ, VS16
+            "*"
+            "\n"
             "]+",
             flags=re.UNICODE,
         )
         cleaned = emoji_re.sub("", text)
-        cleaned = re.sub("[\u200d\ufe0f]", "", cleaned)  # ZWJ, VS16
-        cleaned = re.sub("[\U0001f3fb-\U0001f3ff]", "", cleaned)  # skin tone
         return cleaned
 
     async def generate_response(
