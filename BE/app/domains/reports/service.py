@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import AppError, NotFoundError
 from .model import Report
 from . import repository, schema
+from . import log_data
 
 KST = timezone(timedelta(hours=9))
 AI_DAILY_REPORT_PATH = "/api/v1/ai/reports/daily"
@@ -47,32 +48,14 @@ async def upsert_report(
     ai_payload = {
         "user_id": str(user_id),
         "date": target_date.isoformat(),
-        # ===========================================================
-        "log_data": {  # 임시 하드코딩
-            "chat_history": [
-                {
-                    "user": "안녕",
-                    "ai": "안녕!",
-                    "date": "2026-02-05T01:43:23.022732+00:00",
-                },
-                {
-                    "user": "오늘 뭐해?",
-                    "ai": "뭐하고 싶어?",
-                    "date": "2026-02-05T01:44:23.022732+00:00",
-                },
-            ],
-            "image_caption": [
-                {
-                    "full_text": "아이가 두리번 거리고 있어요",
-                    "date": "2026-02-05T01:42:23.022732+00:00",
-                },
-                {
-                    "full_text": "아이가 웃고 있어요",
-                    "date": "2026-02-05T01:45:23.022732+00:00",
-                },
-            ],
-        },  # 실제 데이터 받는 순간 제일 먼저 수정 필요
-        # ===========================================================
+        "log_data": {
+            "chat_history": await log_data.build_chat_history(
+                db, device_id=device_id, target_date=target_date
+            ),
+            "image_caption": await log_data.build_image_caption(
+                db, device_id=device_id, target_date=target_date
+            ),
+        },
     }
     # AI 서버 요청 및 상태 확인
     try:
