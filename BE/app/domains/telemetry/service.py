@@ -56,6 +56,10 @@ async def ingest_message_and_create_job(
                 ts=heartbeat.timestamp or _utc_now(),
             )
             await db.commit()
+            await sse_service.notify_device_status(
+                device_id=device.id,
+                payload=raw_payload,
+            )
             logger.info(
                 "[수집 성공] 상태 로그 저장 완료 | device_id=%s topic=%s",
                 device.id,
