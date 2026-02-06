@@ -15,7 +15,7 @@ import { SectionTitle } from './SectionTitle';
 interface DeviceStatus {
   batteryPercent: number;
   isOnline: boolean;
-  isOperating: boolean;
+  driveState?: 'TRACKING' | 'HOLD_DECAY' | 'STOP';
 }
 
 interface DeviceStatusCardProps {
@@ -64,6 +64,8 @@ export function DeviceStatusCard({ status }: DeviceStatusCardProps) {
   );
 
   const iconSize = scale(28);
+  const driveState = status.driveState;
+  const driveStateText = driveState ?? 'STOP';
 
   return (
     <View style={styles.container}>
@@ -80,13 +82,17 @@ export function DeviceStatusCard({ status }: DeviceStatusCardProps) {
           </Text>
         </View>
         <View style={styles.statusChip}>
-          {status.isOperating ? (
+          {driveState === 'TRACKING' ? (
             <MaterialCommunityIcons name="robot" size={iconSize} color={theme.primary} />
+          ) : driveState === 'HOLD_DECAY' ? (
+            <Ionicons name="pause-circle-outline" size={iconSize} color={theme.primary} />
+          ) : driveState === 'STOP' ? (
+            <MaterialCommunityIcons name="stop-circle-outline" size={iconSize} color={theme.primary} />
           ) : (
             <Ionicons name="pause-circle-outline" size={iconSize} color={theme.primary} />
           )}
           <Text style={styles.statusText} fontWeight="black">
-            {status.isOperating ? '주행중' : '대기중'}
+            {driveStateText}
           </Text>
         </View>
       </View>

@@ -14,6 +14,12 @@ interface UseDeviceStatusSSEOptions {
   onAuthError?: (error: unknown) => void;
 }
 
+const VALID_DRIVE_STATES = new Set<SSEDeviceStatusPayload['drive_state']>([
+  'TRACKING',
+  'HOLD_DECAY',
+  'STOP',
+]);
+
 export function useDeviceStatusSSE(
   accessToken: string | null,
   options?: UseDeviceStatusSSEOptions
@@ -48,17 +54,19 @@ export function useDeviceStatusSSE(
       const payload = parseSSEData<SSEDeviceStatusPayload>(event.data);
       if (!payload) return;
 
+      const driveState = payload.drive_state;
+      if (!VALID_DRIVE_STATES.has(driveState)) return;
+
       const prev = getDeviceInfo().deviceInfo;
       const next: DeviceStatus = prev
         ? {
             ...prev,
-            isOnline: payload.isOnline,
-            isOperating: payload.isOperating,
+            driveState,
           }
         : {
             batteryPercent: 0,
-            isOnline: payload.isOnline,
-            isOperating: payload.isOperating,
+            isOnline: true,
+            driveState,
           };
       setDeviceInfo(next);
     };
@@ -82,9 +90,8 @@ export function useDeviceStatusSSE(
       options?.onTimelineImage?.(payload);
     };
 
-    // 중요: 백엔드 이벤트 이름과 동일해야 이벤트 수신 가능
     es.addEventListener(
-      'device_status' as unknown as Parameters<EventSource['addEventListener']>[0],
+      'DEVICE_STATUS' as unknown as Parameters<EventSource['addEventListener']>[0],
       handleDeviceStatus
     );
 
@@ -128,3 +135,4 @@ export function useDeviceStatusSSE(
     options?.onAuthError,
   ]);
 }
+
