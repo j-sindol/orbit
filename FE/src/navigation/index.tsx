@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { navigationRef } from './rootNavigation';
@@ -23,9 +23,18 @@ const Stack = createStackNavigator<RootStackParamList>();
 export { resetToLogin } from './rootNavigation';
 
 export function AppNavigator() {
-  const { isAuthenticated, hasHydrated, accessToken } = useAuthStore();
+  const {
+    isAuthenticated,
+    hasHydrated,
+    accessToken,
+    tokenIssuedAt,
+    expiresIn,
+    refreshTokens,
+  } = useAuthStore();
   const deviceRegistered = useRegistrationStore((s) => s.deviceRegistered);
   const prependTimelineEvent = useSSEStore((s) => s.prependTimelineEvent);
+  const [tokenReady, setTokenReady] = useState(false);
+  const refreshingRef = useRef(false);
 
   const handleTimelineImage = useCallback((payload: SSETimelineImagePayload) => {
     const nextEvent = {
@@ -35,8 +44,64 @@ export function AppNavigator() {
     prependTimelineEvent(nextEvent);
   }, [prependTimelineEvent]);
 
-  const sseAccessToken = isAuthenticated && deviceRegistered ? accessToken : null;
-  useDeviceStatusSSE(sseAccessToken, { onTimelineImage: handleTimelineImage });
+  useEffect(() => {
+    let cancelled = false;
+
+    async function ensureValidToken() {
+      if (!hasHydrated || !isAuthenticated || !accessToken) {
+        if (!cancelled) setTokenReady(false);
+        return;
+      }
+      const needsRefresh =
+        tokenIssuedAt != null &&
+        expiresIn != null &&
+        Date.now() >= tokenIssuedAt + Math.max(expiresIn - 60, 0) * 1000;
+
+      if (!needsRefresh) {
+        if (!cancelled) setTokenReady(true);
+        return;
+      }
+      if (refreshingRef.current) return;
+      refreshingRef.current = true;
+      try {
+        const ok = await refreshTokens();
+        if (!cancelled) setTokenReady(ok);
+      } finally {
+        refreshingRef.current = false;
+      }
+    }
+
+    ensureValidToken();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    hasHydrated,
+    isAuthenticated,
+    accessToken,
+    tokenIssuedAt,
+    expiresIn,
+    refreshTokens,
+  ]);
+
+  const handleAuthError = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    setTokenReady(false);
+    try {
+      const ok = await refreshTokens();
+      setTokenReady(ok);
+    } finally {
+      refreshingRef.current = false;
+    }
+  }, [refreshTokens]);
+
+  const sseAccessToken =
+    isAuthenticated && deviceRegistered && tokenReady ? accessToken : null;
+  useDeviceStatusSSE(sseAccessToken, {
+    onTimelineImage: handleTimelineImage,
+    onAuthError: handleAuthError,
+  });
 
   if (!hasHydrated) {
     return null;

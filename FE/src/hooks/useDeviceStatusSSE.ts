@@ -11,6 +11,7 @@ import EventSource from 'react-native-sse';
 
 interface UseDeviceStatusSSEOptions {
   onTimelineImage?: (payload: SSETimelineImagePayload) => void;
+  onAuthError?: (error: unknown) => void;
 }
 
 export function useDeviceStatusSSE(
@@ -30,6 +31,7 @@ export function useDeviceStatusSSE(
     // TEMP SSE DEBUG END
     if (!url || !accessToken) return;
 
+    let closed = false;
     const es = new EventSource(url, {
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -94,6 +96,19 @@ export function useDeviceStatusSSE(
       // TEMP SSE DEBUG START (remove after verification)
       console.log('[SSE][TEMP] error event', event);
       // TEMP SSE DEBUG END
+      const status =
+        (event as { status?: number | string })?.status ??
+        (event as { data?: { status?: number | string } })?.data?.status ??
+        (event as { message?: string })?.message;
+      const isUnauthorized =
+        status === 401 || (typeof status === 'string' && status.includes('401'));
+      if (isUnauthorized && !closed) {
+        closed = true;
+        es.removeAllEventListeners();
+        es.close();
+        options?.onAuthError?.(event);
+        return;
+      }
       console.warn('[SSE] error', event);
     });
 
@@ -101,8 +116,15 @@ export function useDeviceStatusSSE(
       // TEMP SSE DEBUG START (remove after verification)
       console.log('[SSE][TEMP] cleanup/close');
       // TEMP SSE DEBUG END
+      closed = true;
       es.removeAllEventListeners();
       es.close();
     };
-  }, [accessToken, setDeviceInfo, getDeviceInfo, options?.onTimelineImage]);
+  }, [
+    accessToken,
+    setDeviceInfo,
+    getDeviceInfo,
+    options?.onTimelineImage,
+    options?.onAuthError,
+  ]);
 }

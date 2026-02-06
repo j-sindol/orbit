@@ -160,9 +160,9 @@ def _parse_timestamp_from_key(key: str) -> datetime | None:
 
     date_part, time_part = m.group(1), m.group(2)
     try:
-        return datetime.strptime(
-            f"{date_part}{time_part}", "%Y%m%d%H%M%S"
-        ).replace(tzinfo=timezone.utc)
+        return datetime.strptime(f"{date_part}{time_part}", "%Y%m%d%H%M%S").replace(
+            tzinfo=timezone.utc
+        )
     except ValueError:
         return None
 
@@ -241,6 +241,9 @@ async def get_latest_image(
         key=key,
         expires=expires,
     )
+
+    print(url=url, key=key, timestamp=ts.astimezone(KST).isoformat())
+
     return schema.LatestImageRead(
         url=url,
         key=key,
