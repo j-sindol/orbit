@@ -2,13 +2,13 @@ import { Text } from '@/components/common';
 import { ScreenHeader } from '@/components/common/ScreenHeader';
 import { COLORS, FONTS, ROUTES, SIZES } from '@/constants';
 import { useTheme } from '@/context/ThemeContext';
-import { DEFAULT_TIMELINE_EVENTS, formatDateKey } from '@/data/mockReports';
+import { formatDateKey } from '@/data/mockReports';
 import { useResponsive } from '@/hooks/useResponsive';
 import { SectionTitle } from '@/screens/home/components/SectionTitle';
 import { TimelineSection } from '@/screens/home/components/TimeLineSection';
 import { reportsApi } from '@/services';
 import type { ApiError } from '@/services/api/client';
-import { useTodayReportStore } from '@/store';
+import { useSSEStore, useTodayReportStore } from '@/store';
 import { useAuthStore } from '@/store/authStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { isReportErrorMessage, parseReportSections } from '@/utils/reportParser';
@@ -90,6 +90,7 @@ export function ReportScreen() {
   const [_reportNotFound, setReportNotFound] = useState(false);
   const storeReportText = useTodayReportStore((s) => s.reportText);
   const storeImageUrl = useTodayReportStore((s) => s.imageUrl);
+  const storeTimelineEvents = useSSEStore((s) => s.timelineEvents);
 
   const accessToken = useAuthStore((s) => s.accessToken);
   const selectedKey = formatDateKey(selectedDate);
@@ -246,7 +247,14 @@ export function ReportScreen() {
     () => (reportText ? parseReportSections(reportText) : []),
     [reportText]
   );
-  const timelineEvents = reportText ? DEFAULT_TIMELINE_EVENTS : undefined;
+  const timelineEvents = useMemo(() => {
+    if (!reportText) return undefined;
+    const todayKey = formatDateKey(new Date());
+    if (selectedKey === todayKey) {
+      return storeTimelineEvents.slice(0, 10);
+    }
+    return [];
+  }, [reportText, selectedKey, storeTimelineEvents]);
 
   const goPrevSlide = () => {
     setReportSlideIndex((i) => Math.max(0, i - 1));
