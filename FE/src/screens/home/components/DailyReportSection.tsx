@@ -12,11 +12,11 @@ import {
   py,
 } from '@/utils/styles';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -318,8 +318,9 @@ export function DailyReportSection({
       {isFullyRegistered && isReportSuccess && (
         <View style={styles.imageBlock}>
           {reportImageUrl ? (
-            <Image
+              <Image
               source={{ uri: reportImageUrl }}
+              cachePolicy="disk"
               style={StyleSheet.absoluteFillObject}
               resizeMode="cover"
             />

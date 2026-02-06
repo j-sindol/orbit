@@ -8,6 +8,7 @@ import { SectionTitle } from '@/screens/home/components/SectionTitle';
 import { TimelineSection } from '@/screens/home/components/TimeLineSection';
 import { reportsApi } from '@/services';
 import type { ApiError } from '@/services/api/client';
+import { useTodayReportStore } from '@/store';
 import { useAuthStore } from '@/store/authStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { isReportErrorMessage, parseReportSections } from '@/utils/reportParser';
@@ -33,12 +34,12 @@ import {
   subMonths,
 } from 'date-fns';
 import { ko } from 'date-fns/locale';
+import { Image as ExpoImage } from 'expo-image';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
   Dimensions,
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -87,6 +88,8 @@ export function ReportScreen() {
   const [reportLoading, setReportLoading] = useState(false);
   const [reportImageUrl, setReportImageUrl] = useState<string | null>(null);
   const [_reportNotFound, setReportNotFound] = useState(false);
+  const storeReportText = useTodayReportStore((s) => s.reportText);
+  const storeImageUrl = useTodayReportStore((s) => s.imageUrl);
 
   const accessToken = useAuthStore((s) => s.accessToken);
   const selectedKey = formatDateKey(selectedDate);
@@ -134,8 +137,16 @@ export function ReportScreen() {
   }, [accessToken, selectedKey]);
 
   useEffect(() => {
+    const todayKey = formatDateKey(new Date());
+    if (selectedKey === todayKey) {
+      setReportText(storeReportText);
+      setReportImageUrl(storeImageUrl);
+      setReportLoading(false);
+      setReportNotFound(false);
+      return;
+    }
     fetchReport();
-  }, [fetchReport]);
+  }, [fetchReport, selectedKey, storeReportText, storeImageUrl]);
 
   useEffect(() => {
     setReportSlideIndex(0);
@@ -939,8 +950,9 @@ export function ReportScreen() {
         {isFullyRegistered && hasValidReport && (
           <View style={styles.imageBlock}>
             {reportImageUrl ? (
-              <Image
+              <ExpoImage
                 source={{ uri: reportImageUrl }}
+                cachePolicy="disk"
                 style={StyleSheet.absoluteFillObject}
                 resizeMode="cover"
               />

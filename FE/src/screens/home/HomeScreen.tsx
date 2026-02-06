@@ -8,10 +8,11 @@ import { reportsApi } from '@/services';
 import type { SSETimelineImagePayload } from '@/services/sse';
 import { useAuthStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
+import { useTodayReportStore } from '@/store/todayReportStore';
 import { createResponsiveStyles, flex1, px } from '@/utils/styles';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Platform, ScrollView, StatusBar, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChildProfileCard } from './components/ChildProfileCard';
@@ -51,6 +52,8 @@ export function HomeScreen({
   const reportToShow = dailyReport;
   const { theme } = useTheme();
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
+  const todayReportFetchedRef = useRef(false);
+  const setTodayReport = useTodayReportStore((s) => s.setTodayReport);
 
   const handleTimelineImage = useCallback((payload: SSETimelineImagePayload) => {
     const nextEvent: TimelineEvent = {
@@ -77,22 +80,29 @@ export function HomeScreen({
         }
         const { deviceRegistered: devReg, childProfileRegistered: childReg } = useRegistrationStore.getState();
         if (cancelled || !token || !devReg || !childReg) return;
-        try {
-          const todayKey = formatDateKey(new Date());
-          const [reportRes, imageRes] = await Promise.allSettled([
-            reportsApi.getReport(token, todayKey),
-            reportsApi.getLatestImage(token, todayKey),
-          ]);
-          if (!cancelled) {
-            if (reportRes.status === 'fulfilled') setDailyReport(reportRes.value.report_text);
-            else setDailyReport(null);
-            if (imageRes.status === 'fulfilled') setDailyReportImageUrl(imageRes.value.url);
-            else setDailyReportImageUrl(null);
-          }
-        } catch (err) {
-          if (!cancelled) {
-            setDailyReport(null);
-            setDailyReportImageUrl(null);
+
+        const todayKey = formatDateKey(new Date());
+        const shouldFetchTodayReport = !todayReportFetchedRef.current;
+        if (shouldFetchTodayReport) {
+          todayReportFetchedRef.current = true;
+          try {
+            const [reportRes, imageRes] = await Promise.allSettled([
+              reportsApi.getReport(token, todayKey),
+              reportsApi.getLatestImage(token, todayKey),
+            ]);
+            if (!cancelled) {
+              const reportText = reportRes.status === 'fulfilled' ? reportRes.value.report_text : null;
+              const imageUrl = imageRes.status === 'fulfilled' ? imageRes.value.url : null;
+              setDailyReport(reportText);
+              setDailyReportImageUrl(imageUrl);
+              setTodayReport(reportText, imageUrl);
+            }
+          } catch (err) {
+            if (!cancelled) {
+              setDailyReport(null);
+              setDailyReportImageUrl(null);
+              setTodayReport(null, null);
+            }
           }
         }
       }
@@ -100,7 +110,7 @@ export function HomeScreen({
       return () => {
         cancelled = true;
       };
-    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, syncChildProfileFromServer, refreshTokens])
+    }, [initializeRegistrationState, syncDeviceRegisteredFromServer, syncChildProfileFromServer, refreshTokens, setTodayReport])
   );
 
   const styles = createResponsiveStyles(
@@ -140,6 +150,14 @@ export function HomeScreen({
       const date = formatDateKey(new Date());
       const res = await reportsApi.createReport(token, date);
       setDailyReport(res.report_text);
+      try {
+        const imageRes = await reportsApi.getLatestImage(token, date);
+        setDailyReportImageUrl(imageRes.url);
+        setTodayReport(res.report_text, imageRes.url);
+      } catch {
+        setDailyReportImageUrl(null);
+        setTodayReport(res.report_text, null);
+      }
     } catch (error) {
       const apiErr = error as import('@/services/api/client').ApiError;
       console.error('리포트 생성 실패:', apiErr?.data ?? apiErr);
