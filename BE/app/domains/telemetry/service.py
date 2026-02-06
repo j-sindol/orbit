@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime, timezone
 from typing import Any
 
 from app.core.db.session import SessionLocal
 from app.domains.telemetry import repository
-from app.domains.telemetry.schema import EventPayload, HeartbeatPayload
+from app.domains.telemetry.schema import (
+    EventPayload,
+    HeartbeatPayload,
+    ImageEventPayload,
+)
 from app.infra.ai_client.http import (
     AIRequestHTTPError,
     AIRequestInvalidResponseError,
@@ -15,6 +20,7 @@ from app.infra.ai_client.http import (
     request_chat_text_process,
     request_image_describe,
 )
+from app.infra.storage.s3 import generate_presigned_url
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -65,14 +71,28 @@ async def ingest_message_and_create_job(
             logger.warning("[수집 스킵] 미지원 토픽 | topic=%s", source_topic)
             return None
 
-        event_payload = EventPayload(**raw_payload)
+        if event_type == EVENT_IMG:
+            parsed_payload = ImageEventPayload(**raw_payload)
+            ts = parsed_payload.timestamp or _utc_now()
+        else:
+            parsed_payload = EventPayload(**raw_payload)
+            ts = parsed_payload.timestamp or _utc_now()
+
         event_log = await repository.create_event_log(
             db,
             device_id=device.id,
             payload=raw_payload,
             event_type=event_type,
-            ts=event_payload.timestamp or _utc_now(),
+            ts=ts,
         )
+
+        if event_type == EVENT_IMG:
+            await repository.create_ai_img_result_initial(
+                db,
+                device_id=device.id,
+                source_event_log_id=int(event_log.id),
+                input_payload=raw_payload,
+            )
 
         job = await repository.create_pending_job(
             db,
@@ -133,7 +153,35 @@ async def process_inference_job(
                 db, job
             )
         elif event_type == EVENT_IMG:
-            ai_request_payload = _build_image_request_payload(job)
+            try:
+                img_payload = _build_image_request_payload_v2(job)
+            except ValueError as e:
+                await _record_img_error(
+                    job.source_event_logs_id, str(e), "validate"
+                )
+                await _mark_job_failed(
+                    job_id, f"IMG payload validation failed: {e}"
+                )
+                return None
+
+            try:
+                presigned_url = await generate_presigned_url(
+                    bucket=img_payload["bucket"],
+                    key=img_payload["image_key"],
+                )
+            except Exception as e:
+                await _record_img_error(
+                    job.source_event_logs_id, str(e), "presign"
+                )
+                await _mark_job_failed(
+                    job_id, f"Presigned URL generation failed: {e}"
+                )
+                return None
+
+            ai_request_payload = {
+                "device_id": img_payload["device_id"],
+                "s3_url": presigned_url,
+            }
         else:
             await _mark_job_failed(
                 job_id, f"지원하지 않는 event_type: {event_type}"
@@ -142,6 +190,12 @@ async def process_inference_job(
 
     try:
         # 토픽별 고정 경로로 호출
+        print(
+            {
+                "event_type": event_type,
+                "ai_request_payload": ai_request_payload,
+            }
+        )
         if event_type == EVENT_CONVERSATION:
             ai_response = await request_chat_text_process(ai_request_payload)
         elif event_type == EVENT_IMG:
@@ -159,9 +213,17 @@ async def process_inference_job(
         AIRequestInvalidResponseError,
         ValueError,
     ) as e:
+        if event_type == EVENT_IMG:
+            await _record_img_error(
+                job.source_event_logs_id, str(e), "ai_request"
+            )
         await _mark_job_failed(job_id, f"AI 서버 요청 실패: {e}")
         return None
     except Exception as e:
+        if event_type == EVENT_IMG:
+            await _record_img_error(
+                job.source_event_logs_id, str(e), "ai_request"
+            )
         await _mark_job_failed(job_id, f"AI 처리 중 에러 발생: {e}")
         return None
 
@@ -185,15 +247,16 @@ async def process_inference_job(
                 event_type == EVENT_IMG
                 and updated.source_event_logs_id is not None
             ):
-                await repository.create_ai_img_result(
+                await repository.update_ai_img_result_response(
                     db,
-                    device_id=int(updated.device_id),
                     source_event_log_id=int(updated.source_event_logs_id),
-                    input_payload=updated.input_payload,
                     ai_response=ai_response,
                 )
 
             await db.commit()
+
+            if event_type == EVENT_IMG:
+                return None
 
             if not updated.response_topic:
                 logger.warning(
@@ -325,6 +388,30 @@ def _build_image_request_payload(job) -> dict[str, Any]:
     }
 
 
+def _build_image_request_payload_v2(job) -> dict[str, Any]:
+    raw = job.input_payload or {}
+    payload = raw.get("payload", {})
+
+    bucket = payload.get("bucket") or os.getenv("S3_BUCKET")
+    image_key = payload.get("image_key") or payload.get("event_data", {}).get(
+        "image_key"
+    )
+    device_id = raw.get("topic_device_id") or payload.get("device_id")
+
+    if not bucket:
+        raise ValueError("img payload에 bucket이 없습니다.")
+    if not image_key:
+        raise ValueError("img payload에 image_key가 없습니다.")
+    if not device_id:
+        raise ValueError("img payload에 device_id가 없습니다.")
+
+    return {
+        "bucket": str(bucket),
+        "image_key": str(image_key),
+        "device_id": str(device_id),
+    }
+
+
 def _extract_user_text(input_payload: dict[str, Any] | None) -> str | None:
     if not input_payload:
         return None
@@ -349,3 +436,26 @@ def _extract_ai_text(ai_response: dict[str, Any] | None) -> str | None:
                 return value.strip()
 
     return None
+
+
+async def _record_img_error(
+    source_event_log_id: int | None, error: str, stage: str
+) -> None:
+    if source_event_log_id is None:
+        return
+    async with SessionLocal() as db:
+        try:
+            await repository.update_ai_img_result_response(
+                db,
+                source_event_log_id=int(source_event_log_id),
+                ai_response={"error": error, "stage": stage},
+            )
+            await db.commit()
+        except Exception as exc:
+            await db.rollback()
+            logger.error(
+                "[ai_img_result error 기록 실패] source_event_log_id=%s err=%s orig=%s",
+                source_event_log_id,
+                exc,
+                error,
+            )
