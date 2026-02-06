@@ -82,7 +82,9 @@ async def sse_event_generator(
     queue: asyncio.Queue[dict[str, Any]],
 ) -> AsyncGenerator[str, None]:
     await _ensure_timeline_task(device_id)
-    await _ensure_device_status_task(device_id)
+    # NOTE: device status SSE is now broadcast on device_status_logs creation.
+    # Keeping the periodic notifier disabled for now.
+    # await _ensure_device_status_task(device_id)
     try:
         while True:
             if await request.is_disconnected():
@@ -123,7 +125,9 @@ async def _periodic_device_status_sender(device_id: int) -> None:
     while True:
         async with SessionLocal() as db:
             try:
-                await notify_latest_device_status(db, device_id=device_id)
+                # NOTE: device status SSE is now broadcast on device_status_logs creation.
+                # await notify_latest_device_status(db, device_id=device_id)
+                pass
             except Exception:
                 pass
         await asyncio.sleep(SSE_DEVICE_SECOND)
