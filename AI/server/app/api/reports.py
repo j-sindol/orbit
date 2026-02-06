@@ -19,7 +19,7 @@ async def create_daily_report(
             "LLM service is not initialized",
             detail={"service": "llm_service"},
         )
-    print(payload)
+
     report_text = await generate_daily_report_text(
         user_id=payload.user_id,
         date=payload.date,

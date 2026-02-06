@@ -13,7 +13,6 @@ def health_check():
     return {
         "status": "healthy",
         "project": settings.PROJECT_NAME,
-        "gpu_available": True,  # 추후 실제 GPU 확인 로직 추가 가능
     }
 
 
@@ -24,6 +23,4 @@ def root():
     """
     return {
         "message": f"Welcome to {settings.PROJECT_NAME}",
-        "docs_url": "/docs",
-        "redoc_url": "/redoc",
     }
