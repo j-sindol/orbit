@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
+from app.core.config import settings
 from app.services.llm_handler import LLMHandler
 
 
@@ -148,23 +149,6 @@ def _build_daily_report_prompt(
 ) -> str:
     """Create the LLM prompt for daily report generation."""
     return (
-        "너는 부모에게 전달할 '아이 일일 리포트' 작성 도우미다.\n"
-        "다음은 오늘 아이와 AI의 대화 기록이다. 이 기록만을 근거로 부모용 리포트를 작성해라.\n\n"
-        "요구사항:\n"
-        "- 부모가 빠르게 파악할 수 있도록 섹션형으로 작성\n"
-        "- 과장/추측은 금지, 대화에 근거가 없으면 '대화에서 확인되지 않음'이라고 쓸 것\n"
-        "- 아이에게 직접 말하듯이 쓰지 말고, 부모에게 전달하는 톤으로 작성\n\n"
-        "출력 형식(그대로 지켜라):\n"
-        "[오늘의 한 줄 요약]\n"
-        "...\n\n"
-        "[오늘의 놀이/대화 요약]\n"
-        "- ...\n\n"
-        "[아이의 감정/안정 상태]\n"
-        "- ...\n\n"
-        "[관심사/선호/키워드]\n"
-        "- ...\n\n"
-        "[부모를 위한 대화 제안]\n"
-        "- ...\n\n"
         f"메타정보: user_id={user_id}, date={date}\n\n"
         "대화 기록:\n"
         f"{conversation_text}\n"
@@ -203,7 +187,21 @@ async def generate_daily_report_text(
         conversation_text=timeline_text,
     )
 
-    report_text = await llm_service.generate_response(prompt)
+    common_system_instruction = settings.llm.SYSTEM_INSTRUCTION
+    report_system_instruction = settings.llm.REPORT_SYSTEM_INSTRUCTION
+    if common_system_instruction and report_system_instruction:
+        system_instruction = (
+            f"{common_system_instruction}\n\n{report_system_instruction}"
+        )
+    else:
+        system_instruction = (
+            common_system_instruction or report_system_instruction or None
+        )
+
+    report_text = await llm_service.generate_response(
+        prompt,
+        system_instruction=system_instruction,
+    )
     if isinstance(report_text, str) and report_text.strip():
         return report_text.strip()
 

@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.api.image_endpoints import router as image_router
 from app.api.reports import router as reports_router
 from app.api.schemas import TextChatRequest, TextChatResponse
+from app.core.config import settings
 from app.core.errors import ServiceNotReadyError
 from app.services.llm_handler import LLMHandler
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -132,9 +133,18 @@ async def chat_text_process(
         )
         messages.append(("user", request.user_text))
 
-        base_system_instruction = getattr(
+        common_system_instruction = settings.llm.SYSTEM_INSTRUCTION or getattr(
             llm_service, "system_instruction", ""
         )
+        chat_system_instruction = settings.llm.CHAT_SYSTEM_INSTRUCTION
+        if common_system_instruction and chat_system_instruction:
+            base_system_instruction = (
+                f"{common_system_instruction}\n\n{chat_system_instruction}"
+            )
+        else:
+            base_system_instruction = (
+                common_system_instruction or chat_system_instruction
+            )
         system_instruction = base_system_instruction
         if _memory_service is not None:
             system_instruction = (

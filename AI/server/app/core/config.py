@@ -66,6 +66,9 @@ class LLMParams(BaseModel):
     LLM_MODEL_NAME: str = ""
     BASE_URL: str = ""
     SYSTEM_INSTRUCTION: str = ""
+    CHAT_SYSTEM_INSTRUCTION: str = ""
+    REPORT_SYSTEM_INSTRUCTION: str = ""
+    IMAGE_SYSTEM_INSTRUCTION: str = ""
 
 
 class Settings(BaseSettings):

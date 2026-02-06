@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from threading import Lock
 from typing import Dict, Optional
 
+from app.core.config import settings
 from app.utils.datetime_utils import now_iso_kst
 from app.utils.json_utils import extract_first_json_object
 
@@ -110,31 +111,23 @@ async def run_image_describe_job(*, job_id: str, llm_service) -> None:
         started_at=now_iso_kst(),
     )
 
-    prompt = (
-        "너는 아이 사진을 보고 그 순간의 상황을 사실 기반으로 서술하는 모델이다.\n"
-        "반드시 JSON 한 개만 출력한다. 다른 텍스트/설명/마크다운/코드블록 금지.\n\n"
-        "출력 JSON 스키마는 다음을 고정으로 따른다:\n"
-        "{\n"
-        '  "short_result_text": "한 줄 상황 묘사",\n'
-        '  "full_result_text": "상세한 상황 묘사(2~5문장)"\n'
-        "}\n\n"
-        "규칙:\n"
-        "- short_result_text: 1문장(가능하면 40자 내외). 핵심만.\n"
-        "- full_result_text: 2~5문장. 아이가 무엇을 하는지/주변 상황/표정·행동에서 합리적으로 추론 가능한 감정 상태를 포함.\n"
-        "- 추가 의견/조언/해설 금지.\n"
-        "- 추측/과장/인과 단정 금지. 사진만으로 판단 불가하면 '불명'으로 둔다.\n\n"
-        "다음 조건 중 하나라도 해당하면 JSON의 두 필드 모두 '해석 불능'으로 채운다:\n"
-        "- 사람이 없다\n"
-        "- 너무 어둡거나 흐려서 인식 자체가 불가능하다\n"
-        "- 아이의 사진이 아니다\n\n"
-        "위험한 상황(넘어짐/울음/피/위험한 물건/위험한 자세/화재 등)이 감지되면,\n"
-        "short_result_text와 full_result_text의 맨 앞에 동일하게 '[위험] '을 붙인다.\n"
-    )
+    prompt = ""
 
     try:
+        common_system_instruction = settings.llm.SYSTEM_INSTRUCTION
+        image_system_instruction = settings.llm.IMAGE_SYSTEM_INSTRUCTION
+        if common_system_instruction and image_system_instruction:
+            system_instruction = (
+                f"{common_system_instruction}\n\n{image_system_instruction}"
+            )
+        else:
+            system_instruction = (
+                common_system_instruction or image_system_instruction or None
+            )
         result = await llm_service.generate_response_with_image_uri(
             prompt=prompt,
             image_uri=job.s3_url,
+            system_instruction=system_instruction,
         )
         raw = result if isinstance(result, str) else ""
         raw = html.unescape(raw).strip()
