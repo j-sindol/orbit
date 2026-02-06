@@ -27,7 +27,7 @@ VALID_DRIVE_STATES = {"TRACKING", "HOLD_DECAY", "STOP"}
 SSE_HEARTBEAT_SECONDS = 15
 SSE_QUEUE_MAXSIZE = 1000
 SSE_IMAGE_MINUTE = 1
-SSE_DEVICE_SECOND = 10
+SSE_DEVICE_SECOND = 2
 
 # 연결된 클라이언트 관리 (device_id 기준)
 connection_registry: dict[int, set[asyncio.Queue[dict[str, Any]]]] = {}
@@ -137,6 +137,7 @@ async def _ensure_timeline_task(device_id: int) -> None:
             _periodic_timeline_sender(device_id)
         )
 
+
 async def _ensure_device_status_task(device_id: int) -> None:
     async with connection_registry_lock:
         if device_id in device_status_task_registry:
@@ -156,6 +157,7 @@ async def _stop_timeline_task_if_unused(device_id: int) -> None:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
+
 
 async def _stop_device_status_task_if_unused(device_id: int) -> None:
     task: asyncio.Task[None] | None = None
