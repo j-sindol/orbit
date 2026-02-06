@@ -162,7 +162,6 @@ export function DeviceRegistrationScreen() {
       const deviceInfo: DeviceStatus = {
         batteryPercent: 100,
         isOnline: true,
-        isOperating: false,
         serial_no: linkResponse.serial_no,
         model_name: deviceDetails.model_name,
         firmware_version: deviceDetails.firmware_version,

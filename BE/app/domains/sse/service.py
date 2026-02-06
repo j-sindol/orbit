@@ -11,8 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.session import SessionLocal
+
 # 모델 경로 달라질 예정 > 실제 AI 분석 결과 저장되는 모델로 변경 필요
-from app.domains.telemetry.model import AiImgResult
+from app.domains.telemetry.model import AiImgResult, DeviceStatusLog
 
 # 실제 데이터 들어오면 지울 코드 GGUGGU
 from app.domains.sse.schema import MockImageCreateRequest
@@ -26,11 +27,14 @@ VALID_DRIVE_STATES = {"TRACKING", "HOLD_DECAY", "STOP"}
 SSE_HEARTBEAT_SECONDS = 15
 SSE_QUEUE_MAXSIZE = 1000
 SSE_IMAGE_MINUTE = 1
+SSE_DEVICE_SECOND = 10
 
 # 연결된 클라이언트 관리 (device_id 기준)
 connection_registry: dict[int, set[asyncio.Queue[dict[str, Any]]]] = {}
 timeline_last_sent: dict[int, int] = {}
 timeline_task_registry: dict[int, asyncio.Task[None]] = {}
+device_status_last_sent: dict[int, int] = {}
+device_status_task_registry: dict[int, asyncio.Task[None]] = {}
 connection_registry_lock = asyncio.Lock()  # 데이터 일관성을 위해 락 사용
 
 
@@ -78,6 +82,7 @@ async def sse_event_generator(
     queue: asyncio.Queue[dict[str, Any]],
 ) -> AsyncGenerator[str, None]:
     await _ensure_timeline_task(device_id)
+    await _ensure_device_status_task(device_id)
     try:
         while True:
             if await request.is_disconnected():
@@ -96,6 +101,7 @@ async def sse_event_generator(
     finally:
         await unregister_connection(device_id, queue)
         await _stop_timeline_task_if_unused(device_id)
+        await _stop_device_status_task_if_unused(device_id)
 
 
 def encode_sse(*, event: str, data: dict[str, Any]) -> str:
@@ -113,12 +119,30 @@ async def _periodic_timeline_sender(device_id: int) -> None:
         await asyncio.sleep(SSE_IMAGE_MINUTE * 60)
 
 
+async def _periodic_device_status_sender(device_id: int) -> None:
+    while True:
+        async with SessionLocal() as db:
+            try:
+                await notify_latest_device_status(db, device_id=device_id)
+            except Exception:
+                pass
+        await asyncio.sleep(SSE_DEVICE_SECOND)
+
+
 async def _ensure_timeline_task(device_id: int) -> None:
     async with connection_registry_lock:
         if device_id in timeline_task_registry:
             return
         timeline_task_registry[device_id] = asyncio.create_task(
             _periodic_timeline_sender(device_id)
+        )
+
+async def _ensure_device_status_task(device_id: int) -> None:
+    async with connection_registry_lock:
+        if device_id in device_status_task_registry:
+            return
+        device_status_task_registry[device_id] = asyncio.create_task(
+            _periodic_device_status_sender(device_id)
         )
 
 
@@ -128,6 +152,17 @@ async def _stop_timeline_task_if_unused(device_id: int) -> None:
         if connection_registry.get(device_id):
             return
         task = timeline_task_registry.pop(device_id, None)
+    if task:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+async def _stop_device_status_task_if_unused(device_id: int) -> None:
+    task: asyncio.Task[None] | None = None
+    async with connection_registry_lock:
+        if connection_registry.get(device_id):
+            return
+        task = device_status_task_registry.pop(device_id, None)
     if task:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
@@ -165,7 +200,6 @@ async def notify_device_status(
     if not data:
         return False
 
-    # TODO: 실제 브로드캐스트 로직을 telemetry 쪽에서 호출하도록 옮길 예정
     await notify_device(
         device_id,
         event=SSE_EVENT_DEVICE_STATUS,
@@ -266,4 +300,40 @@ async def notify_latest_timeline_image(
     )
     if notified:
         timeline_last_sent[device_id] = int(row.id)
+    return notified
+
+
+async def notify_latest_device_status(
+    db: AsyncSession,
+    *,
+    device_id: int,
+) -> bool:
+    cutoff = datetime.now(timezone.utc) - timedelta(seconds=SSE_DEVICE_SECOND)
+    stmt = (
+        select(DeviceStatusLog)
+        .where(
+            DeviceStatusLog.device_id == device_id,
+            DeviceStatusLog.ts >= cutoff,
+        )
+        .order_by(DeviceStatusLog.ts.desc(), DeviceStatusLog.id.desc())
+        .limit(1)
+    )
+    result = await db.execute(stmt)
+    row = result.scalar_one_or_none()
+    if not row:
+        return False
+
+    last_sent_id = device_status_last_sent.get(device_id)
+    if last_sent_id is not None and int(row.id) <= last_sent_id:
+        return False
+
+    if not isinstance(row.payload, dict):
+        return False
+
+    notified = await notify_device_status(
+        device_id=device_id,
+        payload=row.payload,
+    )
+    if notified:
+        device_status_last_sent[device_id] = int(row.id)
     return notified

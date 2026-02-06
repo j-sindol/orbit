@@ -21,7 +21,7 @@ interface RegistrationState {
 export interface DeviceStatus {
     batteryPercent: number;
     isOnline: boolean;
-    isOperating: boolean;
+    driveState?: 'TRACKING' | 'HOLD_DECAY' | 'STOP';
     /** DB 저장용 */
     serial_no?: string;
     model_name?: string;
@@ -93,7 +93,6 @@ export const useRegistrationStore = create<RegistrationState>((set, get) => ({
                       const deviceInfo: DeviceStatus = {
                           batteryPercent: 100,
                           isOnline: true,
-                          isOperating: false,
                           serial_no: deviceDetails.serial_no,
                           model_name: deviceDetails.model_name,
                           firmware_version: deviceDetails.firmware_version,

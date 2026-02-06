@@ -1,6 +1,7 @@
+export type DriveState = 'TRACKING' | 'HOLD_DECAY' | 'STOP';
+
 export interface SSEDeviceStatusPayload {
-  isOnline: boolean;
-  isOperating: boolean;
+  drive_state: DriveState;
 }
 
 export interface SSETimelineImagePayload {
