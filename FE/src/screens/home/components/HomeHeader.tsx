@@ -28,13 +28,22 @@ export function HomeHeader({ nickname, hasDevice: _hasDevice, hasChildProfile: _
         { paddingTop: 48, paddingHorizontal: 0 },
         mb(verticalScale(SIZES.spacing.xl)),
       ],
+      welcomeRow: [
+        { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'baseline' as const },
+        mb(scale(4)),
+      ],
       welcomeText: [
         fontSize(fontScale(22)),
         { color: theme.text, letterSpacing: -0.5 },
-        mb(scale(4)),
       ],
+      nicknameUnderlineWrap: {
+        borderBottomWidth: 2,
+        borderBottomColor: theme.primary,
+        alignSelf: 'flex-start' as const,
+      },
       nicknameText: [
-        { color: theme.text, borderBottomWidth: 2, borderBottomColor: theme.primary },
+        fontSize(fontScale(22)),
+        { color: theme.text, letterSpacing: -0.5 },
       ],
       subtitleText: [
         fontSize(fontScale(SIZES.fontSize.small)),
@@ -47,9 +56,12 @@ export function HomeHeader({ nickname, hasDevice: _hasDevice, hasChildProfile: _
 
   return (
     <View style={styles.header}>
-      <Text style={styles.welcomeText} fontWeight="bold">
-        안녕하세요, <Text style={styles.nicknameText} fontWeight="bold">{nickname}님</Text>
-      </Text>
+      <View style={styles.welcomeRow}>
+        <Text style={styles.welcomeText} fontWeight="bold">안녕하세요, </Text>
+        <View style={styles.nicknameUnderlineWrap}>
+          <Text style={styles.nicknameText} fontWeight="bold">{nickname}님</Text>
+        </View>
+      </View>
       <Text style={styles.subtitleText}>오늘의 우주 탐사는 순항 중입니다.</Text>
     </View>
   );
