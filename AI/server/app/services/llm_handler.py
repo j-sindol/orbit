@@ -133,10 +133,20 @@ class LLMHandler:
         messages: Optional[
             List[Tuple[Literal["user", "assistant"], str]]
         ] = None,
+        request_kind: Literal[
+            "default",
+            "chat",
+            "report",
+            "memory",
+        ] = "default",
     ) -> str:
         """Generate a single response text."""
+
         if self.model is None or not self.model_name:
-            return self.strip_emojis("테스트: 코코의 대답 (LLM 결과)")
+            test_text = "테스트: 코코의 대답 (LLM 결과)"
+            if request_kind == "report":
+                return test_text.replace("*", "")
+            return self.strip_emojis(test_text)
 
         resolved_system_instruction = self._resolve_system_instruction(
             system_instruction
@@ -152,6 +162,8 @@ class LLMHandler:
             ),
             contents=contents,
         )
+        if request_kind == "report":
+            return response.text.replace("*", "")
         return self.strip_emojis(response.text)
 
     async def generate_response_with_image_uri(
@@ -169,41 +181,42 @@ class LLMHandler:
             system_instruction
         )
 
+        # 1. MIME 타입 추론 (필수)
         mime_type, _ = mimetypes.guess_type(image_uri)
         if not mime_type:
+            # S3 등의 URL은 확장자가 없을 수 있으므로 기본값 지정
             mime_type = "image/jpeg"
 
         model = cast(Any, self.model)
 
-        image_part = None
-        if hasattr(types.Part, "from_uri") and callable(
-            getattr(types.Part, "from_uri")
-        ):
-            try:
-                from_uri = cast(Any, getattr(types.Part, "from_uri"))
-                image_part = from_uri(file_uri=image_uri)
-            except (TypeError, ValueError):
-                image_part = None
-
-        if image_part is None:
-
+        # 2. types.Part.from_uri 사용 (mime_type 필수 지정)
+        # google-genai 최신 버전에서는 mime_type을 명시하는 것이 안전합니다.
+        try:
+            image_part = types.Part.from_uri(
+                file_uri=image_uri, mime_type=mime_type
+            )
+        except Exception:
+            # 3. from_uri 실패 시 (지원하지 않는 URL 등) 직접 다운로드 후 바이트 전송
             def _download() -> bytes:
+                # 타임아웃을 15초로 설정하여 무한 대기 방지
                 with urllib.request.urlopen(image_uri, timeout=15) as resp:
                     return resp.read()
 
             data = await asyncio.to_thread(_download)
             image_part = types.Part.from_bytes(data=data, mime_type=mime_type)
 
+        # 4. 컨텐츠 구성
         contents = [
             types.Content(
                 role="user",
                 parts=[
-                    types.Part.from_text(text=prompt),
-                    image_part,
+                    image_part,  # 이미지 먼저
+                    types.Part.from_text(text=prompt),  # 텍스트 나중에
                 ],
             )
         ]
 
+        # 5. 요청 전송
         response = model.models.generate_content(
             model=self.model_name,
             config=self._build_config(

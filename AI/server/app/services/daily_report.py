@@ -201,6 +201,7 @@ async def generate_daily_report_text(
     report_text = await llm_service.generate_response(
         prompt,
         system_instruction=system_instruction,
+        request_kind="report",
     )
     if isinstance(report_text, str) and report_text.strip():
         return report_text.strip()
