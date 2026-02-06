@@ -206,27 +206,31 @@ class LongTermMemoryService:
         This supports the deployment constraint where the main backend only
         provides a short sliding window (e.g., last 5 turns).
         """
-        lines: List[str] = []
+        user_lines: List[str] = []
+        ai_lines: List[str] = []
+
         for item in recent_history[-5:]:
             if not isinstance(item, dict):
                 continue
             u = item.get("user")
             a = item.get("ai")
             if isinstance(u, str) and u.strip():
-                lines.append(f"아이: {u.strip()}")
+                user_lines.append(f"아이: {u.strip()}")
             if isinstance(a, str) and a.strip():
-                lines.append(f"AI: {a.strip()}")
-        if isinstance(user_text, str) and user_text.strip():
-            lines.append(f"아이: {user_text.strip()}")
-        if isinstance(ai_text, str) and ai_text.strip():
-            lines.append(f"AI: {ai_text.strip()}")
+                ai_lines.append(f"AI: {a.strip()}")
 
-        conversation_text = "\n".join(lines).strip()
-        if not conversation_text:
+        if isinstance(user_text, str) and user_text.strip():
+            user_lines.append(f"아이: {user_text.strip()}")
+        if isinstance(ai_text, str) and ai_text.strip():
+            ai_lines.append(f"AI: {ai_text.strip()}")
+
+        user_conversation_text = "\n".join(user_lines).strip()
+        ai_conversation_text = "\n".join(ai_lines).strip()
+        if not user_conversation_text:
             return
 
         prompt = (
-            "너는 대화에서 '장기기억으로 저장할 가치가 있는 정보'만 추출하는 도우미다.\n"
+            "너는 대화에서 '장기기억으로 저장할 가치가 있는 사용자 정보'위주로 추출하는 도우미다.\n"
             "반드시 JSON 하나만 출력한다. 다른 텍스트/설명/마크다운 금지.\n\n"
             "JSON 스키마는 다음을 고정으로 따른다:\n"
             "{\n"
@@ -235,13 +239,16 @@ class LongTermMemoryService:
             '  "constraints": ["..."]\n'
             "}\n\n"
             "규칙:\n"
+            "- 반드시 '아이:' 라인에서만 추출한다.\n"
+            "- 'AI:' 라인은 참고용 문맥이며, 그 내용을 사실/선호/금지로 저장하지 않는다.\n"
             "- facts: 변하지 않는 사실(이름/관계/상태/일정 등).\n"
             "- preferences: 좋아함/싫어함/선호.\n"
             "- constraints: 하면 안 되는 것/금지사항/주의사항.\n"
             "- 각 항목은 1문장, 짧고 구체적으로.\n"
             "- 추측/과장/인과 단정 금지. 대화에 없으면 넣지 말 것.\n"
             "- 아무것도 없으면 각 배열을 빈 배열로 둔다.\n\n"
-            f"대화:\n{conversation_text}\n"
+            f"아이 발화(근거):\n{user_conversation_text}\n\n"
+            f"AI 발화(참고 문맥):\n{ai_conversation_text}\n"
         )
 
         raw = await llm_service.generate_response(prompt)
