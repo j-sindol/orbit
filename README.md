@@ -121,8 +121,10 @@ Orbit은 Vision AI와 Generative AI를 결합하여 아이를 이해합니다.
 ## 기술 스택
 
 ### Frontend / Mobile
-- **Framework**: React Native  
-- **Tech**: JavaScript, Zustand, Tailwind CSS
+- **Framework**: React Native + Expo
+- **Language**: TypeScript
+- **State**: Zustand
+- **Styling**: StyleSheet
 
 ### AI
 - Python 3.10  
