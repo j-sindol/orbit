@@ -100,6 +100,48 @@
   * `AI/server/app` 경로에서 실행
   * `uvicorn main:app --reload`
 
+## 6. 포팅/배포 참고 (Porting Guide)
+
+### 6.1. 실행 환경
+
+* **Python:** 3.10 (권장)
+* **Framework:** FastAPI (`uvicorn`)
+* **GPU:** CUDA 사용 시 `config.yaml`의 `device`, `cuda_visible_devices`로 제어
+
+### 6.2. 설정 파일
+
+* **`.env`**
+  * 필수 키:
+    * `GMS_API_KEY`: Gemini 호출용 API Key
+  * `app/core/config.py`에서 `GMS_API_KEY` 또는 `gms_api_key`로도 인식합니다.
+
+* **`config.yaml`**
+  * 스펙은 `config_default.yaml`과 동일합니다.
+  * 주요 설정:
+    * `device`: `cpu`, `cuda`, `mps`
+    * `cuda_visible_devices`: 사용 GPU 인덱스 문자열
+    * `llm_params`:
+      * `llm_model_name`, `base_url`
+      * `system_instruction` (공통)
+      * `chat_system_instruction`, `report_system_instruction`, `image_system_instruction` (기능별 추가)
+
+### 6.3. 외부 서비스
+
+* **Google Gemini (GMS) API**
+  * `.env`의 `GMS_API_KEY`가 필요합니다.
+  * 네트워크가 차단되면 LLM/VLM 기능이 정상 동작하지 않습니다.
+
+### 6.4. 배포/운영 시 특이사항
+
+* **STT/TTS는 온디바이스로 이전됨**
+  * 본 서버는 오디오(Base64) 처리 파이프라인을 수행하지 않고, 텍스트/로그/이미지 URL 기반으로 동작합니다.
+* **장기기억(Vector DB) 저장 위치**
+  * ChromaDB의 persist 디렉토리는 서버 내부 `.cache/` 하위에 생성됩니다.
+  * 컨테이너/배포 환경에서는 해당 경로에 대한 쓰기 권한이 필요합니다.
+* **장기기억 조회 필터**
+  * retrieval은 `device_id`로 필터링됩니다.
+  * 저장/조회 요청에 동일한 `device_id`가 전달되지 않으면 장기기억이 주입되지 않습니다.
+
 ---
 
 # 폴더 구조 (Directory Structure)
