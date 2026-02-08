@@ -65,7 +65,14 @@ export function DeviceStatusCard({ status }: DeviceStatusCardProps) {
 
   const iconSize = scale(28);
   const driveState = status.driveState;
-  const driveStateText = driveState ?? 'STOP';
+  const driveStateText =
+    driveState === 'TRACKING'
+      ? '추적중'
+      : driveState === 'HOLD_DECAY'
+        ? '감속중'
+        : driveState === 'STOP'
+          ? '정지'
+          : '정지';
 
   return (
     <View style={styles.container}>
