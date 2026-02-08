@@ -1,4 +1,3 @@
-// Color constants
 export const COLORS = {
   primary: '#1C4D8D',      
   secondary: '#666666',   

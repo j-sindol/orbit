@@ -7,7 +7,6 @@ const STORAGE_KEY = ASYNC_STORAGE_KEYS.TIMELINE_BY_DATE;
 const MAX_PER_DATE = 10;
 
 type TimelineByDateState = {
-  /** 날짜별 저장된 타임라인 최신 10개 */
   timelineByDate: Record<string, TimelineEvent[]>;
   setTimelineForDate: (dateKey: string, events: TimelineEvent[]) => void;
   getTimelineForDate: (dateKey: string) => TimelineEvent[];
@@ -45,7 +44,6 @@ export const useTimelineByDateStore = create<TimelineByDateState>((set, get) => 
       }
       set({ timelineByDate: map });
     } catch {
-      // ignore
     }
   },
 }));

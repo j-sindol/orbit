@@ -140,7 +140,6 @@ export function DeviceRegistrationScreen() {
     try {
       setErrorMessage('');
 
-      // 1) 새 기기 생성 시도
       try {
         await devicesApi.createDevice(token, {
           serial_no: trimmedSerial,
@@ -154,7 +153,6 @@ export function DeviceRegistrationScreen() {
         }
       }
 
-      // 2) 기기 연동
       const linkResponse = await usersApi.linkDevice(token, trimmedSerial);
       useRegistrationStore.getState().setDeviceRegistered(true);
 
@@ -168,7 +166,6 @@ export function DeviceRegistrationScreen() {
       };
       useRegistrationStore.getState().setDeviceInfo(deviceInfo);
 
-      // 기기 등록 상태를 AsyncStorage에 저장
       try {
         await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_REGISTERED, 'true');
         await AsyncStorage.setItem(ASYNC_STORAGE_KEYS.DEVICE_INFO, JSON.stringify(deviceInfo));
@@ -203,7 +200,6 @@ export function DeviceRegistrationScreen() {
           navigation.navigate('ChildProfile' as never);
           return;
         }
-        // If child fetch fails for other reasons, continue to child registration.
         navigation.navigate('ChildProfile' as never);
         return;
       }

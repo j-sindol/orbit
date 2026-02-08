@@ -30,7 +30,6 @@ export function RegistrationButtons({
   const { scale, verticalScale, fontScale } = useResponsive();
   const { theme } = useTheme();
 
-  // 둘 다 등록되어 있으면 아무것도 렌더링하지 않음
   if (deviceRegistered && profileRegistered) {
     return null;
   }
@@ -38,8 +37,6 @@ export function RegistrationButtons({
   const styles = createResponsiveStyles(
     {
       container: [mb(verticalScale(SIZES.spacing.xl))],
-
-      // 기기 등록 버튼 (큰 버튼)
       deviceButton: [
         center,
         {
@@ -60,8 +57,6 @@ export function RegistrationButtons({
       deviceButtonActive: {
         backgroundColor: theme.primary,
       },
-
-      // 필수 안내 텍스트
       requirementText: [
         flexRow,
         { alignItems: 'center', gap: scale(8) },
@@ -84,8 +79,6 @@ export function RegistrationButtons({
         fontSize(fontScale(SIZES.fontSize.small - 1)),
         { color: theme.textSecondary },
       ],
-
-      // 아이 프로필 버튼 (outline 버튼)
       profileButton: [
         center,
         {
@@ -107,8 +100,6 @@ export function RegistrationButtons({
         borderColor: '#4CAF50',
         backgroundColor: '#4CAF50',
       },
-
-      // 버튼 텍스트 (테마별: primary 배경일 때 buttonTextOnPrimary, 완료 시 흰색)
       buttonText: [
         fontSize(fontScale(SIZES.fontSize.large)),
         { marginLeft: scale(8) },
@@ -123,7 +114,6 @@ export function RegistrationButtons({
 
   return (
     <View style={styles.container}>
-      {/* 기기 등록 버튼 */}
       {!deviceRegistered && (
         <>
           <TouchableOpacity
@@ -154,7 +144,6 @@ export function RegistrationButtons({
             )}
           </TouchableOpacity>
 
-          {/* 필수 안내 */}
           <View style={styles.requirementText}>
             <View style={styles.requiredBadge}>
               <Text style={styles.requiredBadgeText} fontWeight="semibold">필수</Text>
@@ -166,7 +155,6 @@ export function RegistrationButtons({
         </>
       )}
 
-      {/* 아이 프로필 버튼 - 기기 등록 완료 후에만 표시 */}
       {!profileRegistered && deviceRegistered && (
         <TouchableOpacity
           style={[

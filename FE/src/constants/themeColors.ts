@@ -1,46 +1,30 @@
 export type ThemePalette = {
-    // 배경
     background: string;
     backgroundCard: string;
-    /** 우리 아이 프로필 카드 배경 */
     backgroundProfileCard: string;
-    backgroundEmpty: string;    
-  
-    // 텍스트
+    backgroundEmpty: string;
     text: string;               
     textSecondary: string;       
-    textMuted: string;           
-  
-  // 강조
-  primary: string;            
-  accentBlue: string;
-  /** 캘린더 토요일 텍스트 (다크모드에서 더 잘 보이도록) */
-  calendarSaturdayText: string;
-  
-    // 카드/버튼
+    textMuted: string;
+    primary: string;
+    accentBlue: string;
+    calendarSaturdayText: string;
     cardBorder: string;
     sectionTitleBar: string;    
-    buttonTextOnPrimary?: string  
-  
-    // 탐사일지 CTA
+    buttonTextOnPrimary?: string;
     reportCtaGradientStart: string;
     reportCtaGradientEnd: string;
     reportCtaBorder: string;
-  
-    // 탭바
     tabBarBackground: string;
     tabBarBorder: string;
     tabBarActive: string;
     tabBarInactive: string;
-  
-    // 기타
     iconDefault: string;          
     tagBg: string;             
     tagBorder: string;
     tagText: string;
-  };
-  
-  // 라이트
+};
+
 export const lightTheme: ThemePalette = {
     background: '#FFFFFF',
     backgroundCard: '#FFFFFF',
@@ -66,10 +50,9 @@ export const lightTheme: ThemePalette = {
     tagBorder: 'rgba(11, 17, 32, 0.2)',
     tagText: '#0B1120',
     buttonTextOnPrimary: '#0B1120'
-  };
-  
-  // 다크
-  export const darkTheme: ThemePalette = {
+};
+
+export const darkTheme: ThemePalette = {
     background: '#0B1120',
     backgroundCard: '#293548',
     backgroundProfileCard: '#293548',

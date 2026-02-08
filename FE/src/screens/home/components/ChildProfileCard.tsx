@@ -3,14 +3,12 @@ import { SIZES } from '@/constants';
 import { useTheme } from '@/context/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
 import {
-  center,
   createResponsiveStyles,
   flex1,
   flexRow,
   fontSize,
   mb,
 } from '@/utils/styles';
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Image, View } from 'react-native';
 import { SectionTitle } from './SectionTitle';
@@ -102,13 +100,11 @@ export function ChildProfileCard({ profile }: ChildProfileCardProps) {
       <SectionTitle title="우리 아이 프로필" />
       <View style={styles.card}>
         <View style={styles.cardContent}>
-          {profile.profileImage ? (
-            <Image source={{ uri: profile.profileImage }} style={styles.profileImage} />
-          ) : (
-            <View style={[styles.profileImage, center]}>
-              <Ionicons name="person" size={32} color={theme.iconDefault} />
-            </View>
-          )}
+          <Image
+            source={require('@/assets/kids_profile.png')}
+            style={styles.profileImage}
+            resizeMode="cover"
+          />
           <View style={styles.profileInfo}>
             <Text style={styles.childName} fontWeight="bold">
               {profile.name}{' '}({profile.ageInMonths}개월){' '}

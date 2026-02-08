@@ -27,7 +27,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type MyPageNavigationProp = StackNavigationProp<RootStackParamList, 'MyPage'>;
 
-/** API birth (YYYY-MM-DD 문자열 또는 undefined) → 화면 표시용 */
 function formatBirth(birth: string | null | undefined): string {
   if (birth == null || birth === '') return '-';
   return String(birth);
@@ -224,8 +223,7 @@ export function MyPageScreen() {
     setNicknameError('');
     setIsNicknameEditing(true);
   };
-  
-  /** 닉네임 필드 옆 "저장": 로컬에만 반영. 실제 서버 반영은 "내 정보 저장"에서 함 */
+
   const saveNickname = () => {
     const trimmed = nicknameEditValue.trim();
     setNicknameValue(trimmed || nicknameValue);
@@ -243,7 +241,6 @@ export function MyPageScreen() {
       setPwError('새 비밀번호가 일치하지 않습니다.');
       return;
     }
-    // TODO: 비밀번호 변경 API 호출
     setCurrentPw('');
     setNewPw('');
     setNewPwConfirm('');
@@ -264,7 +261,6 @@ export function MyPageScreen() {
         setPwError('새 비밀번호가 일치하지 않습니다.');
         return;
       }
-      // TODO: 비밀번호 변경 API 호출
     }
     const newNickname = (isNicknameEditing ? nicknameEditValue.trim() : nicknameValue).trim();
     if (!newNickname) {
@@ -277,7 +273,6 @@ export function MyPageScreen() {
     }
     const hasNicknameChange = newNickname !== (profile?.nickname ?? '');
     if (!hasNicknameChange) {
-      // 변경 없으면 그냥 홈으로
       navigation.navigate('MainTabs', { screen: 'Home' });
       return;
     }
@@ -350,7 +345,6 @@ export function MyPageScreen() {
           ) : null}
           {!loading && !loadError && profile != null ? (
             <>
-          {/* 이메일 */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label} fontWeight="medium">이메일</Text>
             <View style={styles.fieldRow}>
@@ -358,8 +352,7 @@ export function MyPageScreen() {
             </View>
           </View>
 
-                    {/* 비밀번호 - 항상 마스킹, 길이는 로그인/회원가입 시 저장한 비밀번호 길이와 동일 */}
-                    <View style={styles.fieldGroup}>
+          <View style={styles.fieldGroup}>
             {!isPasswordEditMode ? (
               <>
                 <Text style={styles.label} fontWeight="medium">비밀번호</Text>
@@ -443,7 +436,6 @@ export function MyPageScreen() {
             )}
           </View>
 
-          {/* 이름 */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label} fontWeight="medium">이름</Text>
             <View style={styles.fieldRow}>
@@ -451,8 +443,7 @@ export function MyPageScreen() {
             </View>
           </View>
 
-                    {/* 닉네임 */}
-                    <View style={styles.fieldGroup}>
+          <View style={styles.fieldGroup}>
             <Text style={styles.label} fontWeight="medium">닉네임</Text>
             <View style={styles.fieldRow}>
               {!isNicknameEditing ? (
@@ -483,7 +474,6 @@ export function MyPageScreen() {
             ) : null}
           </View>
 
-          {/* 생년월일 */}
           <View style={styles.fieldGroup}>
             <Text style={styles.label} fontWeight="medium">생년월일</Text>
             <View style={styles.fieldRow}>

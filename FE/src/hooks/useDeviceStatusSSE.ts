@@ -29,12 +29,6 @@ export function useDeviceStatusSSE(
 
   useEffect(() => {
     const url = ENV.SSE_DEVICE_STATUS_URL?.trim();
-    // TEMP SSE DEBUG START (remove after verification)
-    console.log('[SSE][TEMP] hook mounted', {
-      url,
-      hasToken: !!accessToken,
-    });
-    // TEMP SSE DEBUG END
     if (!url || !accessToken) return;
 
     let closed = false;
@@ -43,9 +37,6 @@ export function useDeviceStatusSSE(
         Authorization: `Bearer ${accessToken}`,
       },
     });
-    // TEMP SSE DEBUG START (remove after verification)
-    console.log('[SSE][TEMP] connecting', { url });
-    // TEMP SSE DEBUG END
 
     const handleDeviceStatus: Parameters<EventSource['addEventListener']>[1] = (
       event
@@ -84,9 +75,6 @@ export function useDeviceStatusSSE(
       ) {
         return;
       }
-      // TEMP SSE DEBUG START (remove after verification)
-      console.log('[SSE][TEMP] TIMELINE_IMAGE received', payload);
-      // TEMP SSE DEBUG END
       options?.onTimelineImage?.(payload);
     };
 
@@ -100,9 +88,6 @@ export function useDeviceStatusSSE(
       handleTimelineImage
     );
     es.addEventListener('error', (event) => {
-      // TEMP SSE DEBUG START (remove after verification)
-      console.log('[SSE][TEMP] error event', event);
-      // TEMP SSE DEBUG END
       const status =
         (event as { status?: number | string })?.status ??
         (event as { data?: { status?: number | string } })?.data?.status ??
@@ -120,9 +105,6 @@ export function useDeviceStatusSSE(
     });
 
     return () => {
-      // TEMP SSE DEBUG START (remove after verification)
-      console.log('[SSE][TEMP] cleanup/close');
-      // TEMP SSE DEBUG END
       closed = true;
       es.removeAllEventListeners();
       es.close();

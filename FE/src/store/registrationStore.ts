@@ -142,7 +142,6 @@ export const useRegistrationStore = create<RegistrationState>((set, get) => ({
         }
     },
     resetRegistrationState: async () => {
-      // 모든 로컬 storage 지움 (추후 local storage에 들어가는 중요한 키 있으면 로직 변경 필요)
         try {
             const allKeys = Object.values(ASYNC_STORAGE_KEYS);
             await AsyncStorage.multiRemove(allKeys);

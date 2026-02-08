@@ -1,2 +1,0 @@
-// Report components exports
-export {};
