@@ -11,4 +11,5 @@ export const ASYNC_STORAGE_KEYS = {
     NICKNAME: 'nickname',
     PASSWORD_LENGTH: 'password_length',
     THEME : 'theme',
+    TIMELINE_BY_DATE: 'timeline_by_date',
 } as const;

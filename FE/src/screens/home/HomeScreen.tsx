@@ -4,13 +4,13 @@ import { formatDateKey } from '@/data/mockReports';
 import { useResponsive } from '@/hooks/useResponsive';
 import type { RootStackParamList } from '@/navigation/types';
 import { reportsApi } from '@/services';
-import { useAuthStore, useSSEStore } from '@/store';
+import { useAuthStore, useSSEStore, useTimelineByDateStore } from '@/store';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { useTodayReportStore } from '@/store/todayReportStore';
 import { createResponsiveStyles, flex1, px } from '@/utils/styles';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StatusBar, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChildProfileCard } from './components/ChildProfileCard';
@@ -45,6 +45,7 @@ export function HomeScreen({
   const { deviceRegistered, childProfileRegistered, deviceInfo, childProfile, initializeRegistrationState, syncDeviceRegisteredFromServer, syncChildProfileFromServer } = useRegistrationStore();
   const [dailyReport, setDailyReport] = useState<string | null>(null);
   const timelineEvents = useSSEStore((s) => s.timelineEvents);
+  const setTimelineForDate = useTimelineByDateStore((s) => s.setTimelineForDate);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [dailyReportImageUrl, setDailyReportImageUrl] = useState<string | null>(null);
   const reportToShow = dailyReport;
@@ -52,6 +53,11 @@ export function HomeScreen({
   const isFullyRegistered = deviceRegistered && childProfileRegistered;
   const todayReportFetchedRef = useRef(false);
   const setTodayReport = useTodayReportStore((s) => s.setTodayReport);
+
+  useEffect(() => {
+    const todayKey = formatDateKey(new Date());
+    setTimelineForDate(todayKey, timelineEvents.slice(0, 10));
+  }, [timelineEvents, setTimelineForDate]);
 
   useFocusEffect(
     useCallback(() => {

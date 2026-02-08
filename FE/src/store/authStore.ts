@@ -3,6 +3,7 @@ import { resetToLogin } from '@/navigation/rootNavigation';
 import { authApi, childrenApi, usersApi } from '@/services';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { useSSEStore } from '@/store/sseStore';
+import { useTimelineByDateStore } from '@/store/timelineByDateStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
@@ -42,6 +43,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   hasHydrated: false,
   isAuthenticated: false,
   hydrate: async () => {
+    useTimelineByDateStore.getState().hydrate();
     try {
       const [accessToken, refreshToken, tokenType, expiresInStr, nickname, issuedAtStr, passwordLengthStr] = await Promise.all([
         AsyncStorage.getItem(ASYNC_STORAGE_KEYS.ACCESS_TOKEN),

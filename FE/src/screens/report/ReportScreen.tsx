@@ -8,7 +8,7 @@ import { SectionTitle } from '@/screens/home/components/SectionTitle';
 import { TimelineSection } from '@/screens/home/components/TimeLineSection';
 import { reportsApi } from '@/services';
 import type { ApiError } from '@/services/api/client';
-import { useSSEStore, useTodayReportStore } from '@/store';
+import { useSSEStore, useTodayReportStore, useTimelineByDateStore } from '@/store';
 import { useAuthStore } from '@/store/authStore';
 import { useRegistrationStore } from '@/store/registrationStore';
 import { isReportErrorMessage, parseReportSections } from '@/utils/reportParser';
@@ -91,6 +91,7 @@ export function ReportScreen() {
   const storeReportText = useTodayReportStore((s) => s.reportText);
   const storeImageUrl = useTodayReportStore((s) => s.imageUrl);
   const storeTimelineEvents = useSSEStore((s) => s.timelineEvents);
+  const timelineByDate = useTimelineByDateStore((s) => s.timelineByDate);
 
   const accessToken = useAuthStore((s) => s.accessToken);
   const selectedKey = formatDateKey(selectedDate);
@@ -248,14 +249,13 @@ export function ReportScreen() {
     [reportText]
   );
   const timelineEvents = useMemo(() => {
-    if (!reportText) return undefined;
     const todayKey = formatDateKey(new Date());
     if (selectedKey === todayKey) {
-      return storeTimelineEvents.slice(0, 10);
+      const live = storeTimelineEvents.slice(0, 10);
+      return live.length > 0 ? live : (timelineByDate[todayKey] ?? []);
     }
-    return [];
-  }, [reportText, selectedKey, storeTimelineEvents]);
-
+    return timelineByDate[selectedKey] ?? [];
+  }, [selectedKey, storeTimelineEvents, timelineByDate]);
   const goPrevSlide = () => {
     setReportSlideIndex((i) => Math.max(0, i - 1));
   };
