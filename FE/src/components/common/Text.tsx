@@ -22,7 +22,5 @@ export function Text({ style, fontWeight = 'regular', ...props }: TextProps) {
 }
 
 const styles = StyleSheet.create({
-  default: {
-    // 기본 스타일
-  },
+  default: {},
 });

@@ -32,8 +32,8 @@ export function MainTabNavigator() {
           borderTopWidth: 1,
           paddingHorizontal: 32,
           paddingTop: Platform.OS === 'android' ? 6 : 4,
-          paddingBottom: insets.bottom ? 16 : 40,
-          height: Platform.OS === 'android' ? 70 : 80,
+          paddingBottom: insets.bottom + 16,
+          height: (Platform.OS === 'android' ? 70 : 80) + insets.bottom,
         },
         tabBarItemStyle: {
           paddingTop: 2,

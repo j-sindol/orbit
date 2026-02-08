@@ -1,4 +1,3 @@
-// src/screens/auth/LoginScreen.tsx
 import { Text } from '@/components/common';
 import { COLORS, SIZES } from '@/constants';
 import { useResponsive } from '@/hooks/useResponsive';
@@ -257,7 +256,6 @@ export function LoginScreen() {
                 <Text style={styles.errorText} fontWeight="regular">{apiError}</Text>
               ) : null}
             </View>
-            {/* 로그인 버튼 */}
             <TouchableOpacity
               style={[styles.loginButton, isSubmitting && styles.loginButtonDisabled]}
               onPress={handleSubmit(onSubmit)}

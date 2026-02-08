@@ -64,7 +64,6 @@ export function RegistrationProgress({
     <View style={styles.container}>
       <Text style={styles.label} fontWeight="medium">등록 단계</Text>
       <View style={styles.progressContainer}>
-        {/* Step 1 */}
         <View
           style={[
             styles.stepCircle,
@@ -80,7 +79,6 @@ export function RegistrationProgress({
           )}
         </View>
 
-        {/* Progress Bar */}
         <View
           style={[
             styles.progressBar,
@@ -90,7 +88,6 @@ export function RegistrationProgress({
           ]}
         />
 
-        {/* Step 2 */}
         <View
           style={[
             styles.stepCircle,

@@ -20,6 +20,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -29,7 +30,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-/** 8자리 생년월일 → "2024. 3. 26" 형식 */
 function formatBirthDateDisplay(yyyymmdd: string): string {
   if (!yyyymmdd || yyyymmdd.length !== 8) return yyyymmdd || '-';
   const y = yyyymmdd.slice(0, 4);
@@ -172,20 +172,8 @@ export function ChildProfileScreen() {
         },
       ],
       avatarIcon: {},
-      cameraButton: [
-        {
-          position: 'absolute' as const,
-          bottom: 0,
-          right: scale(4),
-          width: scale(36),
-          height: scale(36),
-          borderRadius: scale(18),
-          backgroundColor: theme.text,
-          justifyContent: 'center' as const,
-          alignItems: 'center' as const,
-          borderWidth: 2,
-          borderColor: theme.background,
-        },
+      avatarImage: [
+        { width: '100%' as const, height: '100%' as const },
       ],
       profileName: [
         fontSize(fontScale(22)),
@@ -375,9 +363,7 @@ export function ChildProfileScreen() {
     setNotesTags(notesTags.filter((note) => note !== noteToRemove));
   };
 
-  const onCameraPress = () => {
-    // 목업: 사진 업로드 API 미구현
-  };
+  const _onCameraPress = () => {};
 
   function getAgeInMonths(birthDateStr: string): number {
     const normalized = birthDateStr.replace(/-/g, '');
@@ -534,19 +520,11 @@ export function ChildProfileScreen() {
             </View>
           ) : (
             <>
-              {/* 프로필 카드: 아바타(아이콘) + 카메라 목업, 이름/나이/성별/생년월일 */}
               <View style={styles.profileCard}>
                 <View style={styles.avatarWrap}>
                   <View style={styles.avatarCircle}>
-                    <Ionicons name="person" size={scale(56)} color={theme.textMuted} />
+                    <Image source={require('@/assets/kids_profile.png')} style={styles.avatarImage} resizeMode="cover" />
                   </View>
-                  <TouchableOpacity
-                    style={styles.cameraButton}
-                    onPress={onCameraPress}
-                    activeOpacity={0.7}
-                  >
-                    <Ionicons name="camera-outline" size={scale(18)} color={theme.primary} />
-                  </TouchableOpacity>
                 </View>
                 {isEditMode ? (
                   <>
@@ -608,7 +586,6 @@ export function ChildProfileScreen() {
                 )}
               </View>
 
-              {/* 특이사항 등록/수정 */}
               <View style={styles.notesCard}>
                 <View style={styles.notesSectionTitle}>
                   <Ionicons name="star" size={scale(20)} color={theme.primary} />

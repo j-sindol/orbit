@@ -44,7 +44,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  logo: {
-    // 이미지 스타일
-  },
+  logo: {},
 });
