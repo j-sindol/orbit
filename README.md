@@ -135,7 +135,7 @@ Orbit은 Vision AI와 Generative AI를 결합하여 아이를 이해합니다.
 - FastAPI  
 
 ### Database
-- PostgreSQL  
+- PostgreSQL 16.11
 
 ### Hardware
 - Python 3.10, C++  
@@ -143,7 +143,10 @@ Orbit은 Vision AI와 Generative AI를 결합하여 아이를 이해합니다.
 - NVIDIA Jetson, Raspberry Pi, STM32
 
 ### Infrastructure
-- AWS EC2  
+- AWS EC2
+- AWS S3
 - Docker
+- Jenkins
+- Nginx
 
 
