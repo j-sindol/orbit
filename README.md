@@ -10,7 +10,7 @@
 | 역할 | 담당자 |
 |----|----|
 | HW | 김병우(팀장), 장유진 |
-| AI | 권대일 |
+| AI | 권대일, 장유진 |
 | FE | 안수연, 문현아 |
 | BE | 윤정아, 문현아 |
 | Infra | 윤정아 |
@@ -90,10 +90,9 @@ Orbit은 이 문제를 해결하기 위해 탄생했습니다.
 
 | 구분 | 일반 홈캠 / 펫 로봇 | Orbit (오르빗) |
 | :--- | :--- | :--- |
-| **시야** | 고정형 (사각지대 존재) | **이동형** (YOLOv8 기반 객체 추적 및 자율 주행) |
+| **시야** | 고정형 (사각지대 존재) | **이동형** (YOLOv8 기반 객체 추적 및 트래킹 주행) |
 | **소통** | 일방적 명령 수행 또는 무반응 | **양방향 소통** (STT/TTS + LLM을 활용한 문맥 파악 대화) |
 | **데이터** | 단순 영상 저장 (Raw Data) | **가공된 정보** (Vision+Language 모델을 결합한 멀티모달 리포트 생성) |
-| **역할** | 감시(Monitoring) 및 놀이 | **양육 보조(Assistant)** 및 인사이트 제공 |
 
 ---
 
@@ -104,8 +103,6 @@ Orbit은 Vision AI와 Generative AI를 결합하여 아이를 이해합니다.
 
 - YOLOv8: 실시간으로 아이를 탐지하고 위치를 추적하여 로봇의 주행 경로를 생성합니다.
 
-- Emotion Recognition: 아이의 표정을 분석하여 현재 기분 상태(기쁨, 슬픔, 평온 등)를 데이터화합니다.
-
 ### 2. Voice AI (귀와 입)
 
 - Whisper (OpenAI): 아이의 불분명한 발음도 정확하게 텍스트로 변환(STT)합니다.
@@ -113,6 +110,8 @@ Orbit은 Vision AI와 Generative AI를 결합하여 아이를 이해합니다.
 - VITS (TTS): 친근하고 자연스러운 목소리로 아이에게 대답하고 동화책을 읽어줍니다.
 
 ### 3. LLM (두뇌)
+
+- Image Captioning을 통해서 아이의 행동과 상황을 파악합니다.
 
 - Generative AI (Gemini/GPT): 아이와의 대화 맥락을 유지하며 교육적이고 정서적인 답변을 생성합니다. 또한, 수집된 로그(대화, 행동, 감정)를 바탕으로 부모를 위한 '**일일 리포트**'를 작성합니다.
 
@@ -140,8 +139,8 @@ Orbit은 Vision AI와 Generative AI를 결합하여 아이를 이해합니다.
 
 ### Hardware
 - Python 3.10, C++  
-- Linux  
-- NVIDIA Jetson, Raspberry Pi
+- Linux, Ubuntu 22.04, ROS2 Humble
+- NVIDIA Jetson, Raspberry Pi, STM32
 
 ### Infrastructure
 - AWS EC2  
