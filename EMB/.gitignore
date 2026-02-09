@@ -31,3 +31,6 @@ log/
 # OS
 .DS_Store
 Thumbs.db
+
+jetson/ros2_ws/src/kids_google_tts_ros/config/tts.json
+jetson/ros2_ws/src/kids_stt_ros/models
