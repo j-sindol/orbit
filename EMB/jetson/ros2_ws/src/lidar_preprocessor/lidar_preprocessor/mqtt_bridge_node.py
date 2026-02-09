@@ -41,7 +41,7 @@ class MqttBridgeNode(Node):
 
         # 1. 환경 변수 로드
         self.mqtt_host = os.getenv('MQTT_HOST')
-        self.mqtt_port = int(os.getenv('MQTT_PORT', 8000))
+        self.mqtt_port = int(os.getenv('MQTT_PORT', 1883))
         self.mqtt_user = os.getenv('MQTT_USER')
         self.mqtt_pass = os.getenv('MQTT_PASSWORD')
         
@@ -55,7 +55,7 @@ class MqttBridgeNode(Node):
         # self.mqtt_client.on_publish = self.on_publish
             
         try:
-            self.mqtt_client.connect(self.mqtt_host, int(os.getenv('MQTT_PORT', 8000)))
+            self.mqtt_client.connect(self.mqtt_host, int(os.getenv('MQTT_PORT', 1883)))
             self.mqtt_client.loop_start()
         except Exception as e:
             self.get_logger().error(f"❌ 접속 시도 중 예외 발생: {e}")
