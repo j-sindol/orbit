@@ -1,0 +1,49 @@
+jetson_mqtt_bridge_node:
+  ros__parameters:
+    env_file: /home/a304/ros2_ws/.env
+    in_topic: /dialog/user_text
+    device_id: A304-DEV-0001
+
+    mqtt_host: 127.0.0.1
+    mqtt_port: 1883
+    mqtt_username: ""
+    mqtt_password: ""
+
+    mqtt_topic_template: "orbit/{device_id}/event/conversation"
+    mqtt_qos: 1
+
+    # Presence/status publish (internal vs external)
+    presence_ros_topic: /dialog/conversation_status
+    enable_ros_presence: false
+    enable_mqtt_presence: true
+    mqtt_status_topic: "robot/conversation"
+    mqtt_presence_qos: 0
+    presence_min_interval_sec: 0.8
+
+    # Gate STT->MQTT while TTS speaking
+    gate_while_tts_speaking: true
+    tts_grace_period_sec: 0.3
+
+    # Gate STT->MQTT while waiting for TTS to start after a publish
+    gate_while_waiting_tts: true
+    waiting_tts_timeout_sec: 20.0
+
+    # Conversation/session buffering
+    session_timeout_sec: 2.0
+
+    # Send only first meaningful message, drop the rest until window passes
+    first_message_only: true
+    first_message_only_window_sec: 0.0
+
+    # Meaningfulness heuristic
+    min_text_len: 1
+    # meaningful_keywords: ["안녕", "오르빗", "orbit", "해줘", "해 줘", "해", "알려줘", "알려", "알려 줘", "어떻게", "뭐야", "뭐", "왜", "언제", "어디", "줘", "누구", "가능", "할 수", "해줄", "해 줄", "머야", "저게", "이게", "야.", "싶어", "하고", "가자", "하자", "할래", "했어", "해",]
+    meaningful_keywords : []
+    # Additional intent filters (managed in config)
+    # intent_keywords: ["알려", "말해", "설명", "소개", "읽어", "보여", "찾아", "시작", "실행", "켜", "멈춰", "중지", "꺼", "그만", "도와", "도움", "써", "지어", "만들어", "안녕", "반가워", "고마워"]
+    # question_keywords: ["누구", "언제", "어디", "무엇", "뭐", "어떻게", "왜", "몇", "얼마나", "얼마", "무슨", "어떤"]
+    # valid_endings: ["줘", "래", "봐", "라", "자", "니", "까", "가", "나", "지", "요", "해", "야", "아", "네", "고", "지만", "대", "데", ".","워"]
+    intent_keywords: []
+    question_keywords: []
+    valid_endings: []
+    reject_declarative_da_without_intent: true

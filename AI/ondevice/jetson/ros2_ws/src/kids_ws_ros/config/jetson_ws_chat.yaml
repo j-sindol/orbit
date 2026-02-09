@@ -1,0 +1,8 @@
+jetson_ws_chat_node:
+  ros__parameters:
+    ws_url: ws://127.0.0.1:8000/ws
+    user_id: jetson
+    in_topic: /dialog/user_text
+    delta_topic: /dialog/ai_text_delta
+    done_topic: /dialog/ai_text_done
+    error_topic: /dialog/ai_error

@@ -1,0 +1,21 @@
+google_tts_node:
+  ros__parameters:
+    in_topic: /dialog/ai_text
+    is_speaking_topic: /dialog/is_speaking
+
+    language_code: "ko-KR"
+    voice_name: "ko-KR-Chirp3-HD-Pulcherrima"
+    speaking_rate: 1.1
+    pitch: 0.0
+    sample_rate_hz: 44100
+
+    audio_device: "default"
+
+    enable_ssml: false
+
+    credentials_path: "/home/a304/ros2_ws/src/kids_google_tts_ros/config/tts.json"
+
+    max_queue: 10
+
+    enable_cache: true
+    cache_dir: "/tmp/kids_google_tts_cache"
