@@ -1,0 +1,44 @@
+jetson_stt_node:
+  ros__parameters:
+    device_index: 0
+
+    wakeword_models: ["hey_jarvis"]
+    wakeword_model_paths: []
+    wakeword_framework: onnx
+    wakeword_threshold: 0.6
+    mic_chunk: 1280
+    mic_rate: 16000
+    listen_timeout_sec: 10.0
+    phrase_time_limit_sec: 10.0
+
+    conversation_timeout_sec: 60.0
+    robot_speaking_topic: /dialog/is_speaking
+    mqtt_sent_topic: /dialog/mqtt_conversation_status
+    end_triggers: ["종료", "끝", "그만", "멈춰"]
+
+    # WAV prompts
+    enable_wav_prompts: true
+    wakeword_prompt_wav: ""
+    end_prompt_wav: ""
+    min_text_len: 2
+    min_avg_logprob: -1.0
+    max_no_speech_prob: 0.6
+    max_compression_ratio: 2.4
+
+    openwakeword_resource_dir: "/home/a304/.cache/openwakeword/models"
+    openwakeword_auto_download_resources: true
+
+    out_topic: /dialog/user_text
+    listening_topic: /dialog/is_listening
+    session_start_topic: /dialog/session_start
+    session_end_topic: /dialog/session_end
+    device_id: A304-DEV-0001
+    model_path: "/home/a304/ros2_ws/src/kids_stt_ros/models/whisper-base-komixv2-bin"
+    device: cuda
+    compute_type: float16
+    language: ko
+    beam_size: 1
+    vad_filter: True
+    vad_min_silence_duration_ms: 200
+    vad_speech_pad_ms: 400
+    condition_on_previous_text: false

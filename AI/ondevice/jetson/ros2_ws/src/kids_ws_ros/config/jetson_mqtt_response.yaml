@@ -1,0 +1,15 @@
+jetson_mqtt_response_node:
+  ros__parameters:
+    env_file: /home/a304/ros2_ws/.env
+
+    device_id: ""
+
+    mqtt_host: 127.0.0.1
+    mqtt_port: 1883
+    mqtt_username: ""
+    mqtt_password: ""
+
+    mqtt_response_topic_template: "orbit/{device_id}/conversation"
+    mqtt_qos: 1
+
+    out_topic: /dialog/ai_text

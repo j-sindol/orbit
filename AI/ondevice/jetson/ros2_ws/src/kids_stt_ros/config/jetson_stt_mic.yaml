@@ -1,0 +1,54 @@
+jetson_stt_node:
+  ros__parameters:
+    out_topic: /dialog/user_text
+    listening_topic: /dialog/is_listening
+    session_start_topic: /dialog/session_start
+    session_end_topic: /dialog/session_end
+    device_id: A304-DEV-0001
+
+    # Faster-Whisper
+    model_path: ""
+    device: cuda
+    compute_type: int8
+    language: ko
+    beam_size: 1
+    vad_filter: True
+    vad_min_silence_duration_ms: 800
+    vad_speech_pad_ms: 500
+    condition_on_previous_text: false
+
+    # Microphone / Wakeword
+    device_index: -1
+    mic_device_name: "Brio 100"
+    mic_rate: 16000
+    mic_chunk: 1280
+
+    wakeword_models: ["/home/a304/ros2_ws/src/kids_stt_ros/models/open_wake_word/orbit.onnx", "/home/a304/ros2_ws/src/kids_stt_ros/models/open_wake_word/Ole_bit.onnx", "/home/a304/ros2_ws/src/kids_stt_ros/models/open_wake_word/oar_bit.onnx", "/home/a304/ros2_ws/src/kids_stt_ros/models/open_wake_word/or_bee.onnx"]
+    wakeword_model_paths: ["/home/a304/ros2_ws/src/kids_stt_ros/models/open_wake_word"]
+
+    wakeword_framework: "onnx"
+    wakeword_threshold: 0.3
+    wakeword_debug_log_sec: 1.0
+
+    # SpeechRecognition recording
+    listen_timeout_sec: 15.0
+    phrase_time_limit_sec: 20.0
+
+    # Multi-turn conversation session
+    conversation_timeout_sec: 30.0
+    robot_speaking_topic: /dialog/is_speaking
+    mqtt_sent_topic: /dialog/mqtt_conversation_status
+    end_triggers: ["종료", "그만", "멈춰"]
+
+    # WAV prompts
+    enable_wav_prompts: true
+    wakeword_prompt_wav: "/home/a304/ros2_ws/src/kids_stt_ros/sample/start.wav"
+    end_prompt_wav: "/home/a304/ros2_ws/src/kids_stt_ros/sample/end.wav"
+    wakeword_prompt_suppress_sec: 1.8
+    min_text_len: 2
+    min_avg_logprob: -0.95
+    max_no_speech_prob: 0.6
+    max_compression_ratio: 2.4
+
+    openwakeword_resource_dir: "~/.cache/openwakeword/models"
+    openwakeword_auto_download_resources: true
