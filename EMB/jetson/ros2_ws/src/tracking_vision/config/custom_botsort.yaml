@@ -1,0 +1,12 @@
+# custom_botsort.yaml
+tracker_type: botsort
+track_high_thresh: 0.3 # 0.5에서 낮춤: 아이를 더 끈질기게 잡기 위함
+track_low_thresh: 0.1
+new_track_thresh: 0.6
+track_buffer: 80       # 30에서 높임: 가려져도 약 2.5초간 ID 유지
+match_thresh: 0.7      # 0.8에서 낮춤: 이전 프레임과 매칭을 더 유연하게 함
+fuse_score: True
+gmc_method: orb        # Jetson에서 sparseOptFlow보다 가벼울 수 있는 ORB 권장
+proximity_thresh: 0.5
+appearance_thresh: 0.25
+with_reid: False

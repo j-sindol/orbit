@@ -99,7 +99,7 @@ class LidarClusterNode(Node):
 
             # 메시지 담기
             target_msg.distance = distance_val
-            target_msg.angle_deg = angle_rad
+            target_msg.angle_deg = - angle_rad
             target_msg.detected = 1.0 # 객체 있음
             
             self.get_logger().info(f'Target -> Dist: {target_msg.distance:.2f}m, Offset: {target_msg.angle_deg:.2f}rad')
