@@ -2,25 +2,35 @@
 > 본 디렉토리는 유아 케어 로봇 프로젝트의 임베디드 시스템 코드를 관리합니다.  
 Jetson(센서/AI) → RPi(의사결정) → STM32(구동 제어) 파이프라인으로 구성된 분산 제어 구조입니다.
 
-## 📁 디렉토리 구조
+
 ```
 EMB/
-├── rpi/        # Raspberry Pi (상위 제어, 센서 수신, STM 통신, Jetson 통신)
-│   ├── comm/       # STM UART 통신
-│   ├── common/     # protocol, types
-│   ├── control/    # 주행 상태 정책
-│   ├── planner/    # speed / steer planner
-│   ├── sensor/     # MQTT / Dummy sensor
-│   ├── status/     # 상태 퍼블리셔
+├── rpi/                    # Raspberry Pi (상위 제어, 센서 수신, STM 통신, Jetson 통신)
+│   ├ ── status/
+│   ├── comm/               # STM UART 통신
+│   ├── common/             # Protocol, shared types
+│   ├── control/            # 주행 상태 정책
+│   ├── planner/            # Speed / Steer planner
+│   ├── sensor/             # MQTT / Dummy sensor
+│   ├── status/             # 상태 퍼블리셔
 │   ├── main.cpp
 │   └── CMakeLists.txt
 │
-├── stm/        # STM32F401RE (모터, 서보, Fail-safe)
+├── stm/                    # STM32F401RE (모터, 서보, Fail-safe)
 │   ├── Core/
 │   ├── Drivers/
 │   ├── stm32_f401re_actuator_control.ioc
 │   ├── STM32F401RETX_FLASH.ld
 │   └── STM32F401RETX_RAM.ld
+│
+├── jetson/                 # Jetson Orin Nano (Perception / Fusion / ROS2)
+│   └── ros2_ws/
+│       └── src/
+│           ├── lidar_camera_fusion/     # LiDAR + Camera 데이터 융합
+│           ├── lidar_preprocessor/      # LiDAR 로우 데이터 전처리 (필터링, 보정)
+│           ├── my_robot_interfaces/     # 커스텀 ROS2 메시지 / 서비스 정의
+│           ├── sensor_fusion/           # 센서 융합 로직 (좌표 매칭, 거리 계산)
+│           ├── tracking_vision/         # YOLOv8 기반 객체 인식 및 트래킹
 │
 └── README.md
 ```
@@ -126,6 +136,13 @@ EVT:NONE/BUMP\n          # 발생한 이벤트
 
 ## 🛠️ 빌드 & 실행 방법
 
+### ▶ JETSON ORIN NANO (Ubuntu 22.04, ROS2-Humble)
+
+```bash
+ros2 launch sensor_fusion total_system.launch.py
+```
+
+
 ### ▶ RPi (Ubuntu 24.04)
 
 ```bash
@@ -158,6 +175,7 @@ make -j
 - GND 공통 필수
 - STM 전원은 **L298N 5V 라인 사용 금지**
 - 경로 변경 시 CMake / include 경로 수정 필요
+- Jetson ROS2 라이다 이용시 ydlidar_ros2_driver - humble branch 이용
 
 ## 🛠 Tech Stack
 
