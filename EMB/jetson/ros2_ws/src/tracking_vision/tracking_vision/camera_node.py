@@ -30,6 +30,10 @@ class CameraNode(Node):
         
         # 3. 카메라 및 브릿지 초기화
         self.cap = cv2.VideoCapture(0)
+        # 해상도 강제 고정 (640x480)
+        self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+        
         self.bridge = CvBridge()
         
         if not self.cap.isOpened():
